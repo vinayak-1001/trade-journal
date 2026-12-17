@@ -4,14 +4,14 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Trade Journal | Backtest &amp; Journal</title>
-<link rel="stylesheet" href="style.css?v=5">
+<link rel="stylesheet" href="style.css?v=8">
 </head>
 <body class="booting">
 <!-- Login screen (shown until the user signs in with Google) -->
 <section class="gate" id="gate">
   <div class="gate__box">
     <div class="brand">Trade <span>Journal</span><small>BACKTEST · JOURNAL · REVIEW</small></div>
-    <p>Apne Google account se login karo. Aapke months, trades aur screenshots online save rahenge, aur kisi bhi phone ya laptop se khul jaayenge.</p>
+    <p>Log in with your Google account. Your months, trades and screenshots are saved online, and open on any phone or laptop.</p>
     <button class="btn btn--gold gate__btn" id="loginBtn">
       <svg viewBox="0 0 48 48" width="20" height="20" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-7.9l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>
       Continue with Google
@@ -24,9 +24,9 @@
   <header class="top">
     <div class="brand">Trade <span>Journal</span><small>BACKTEST · JOURNAL · REVIEW</small></div>
     <div class="actions">
-      <button class="btn btn--gold" id="wordBtn" title="Saare months ke trades, screenshots ke saath, ek Word file me download karo">⤓ Word</button>
-      <button class="btn" id="exportBtn" title="Saare trades ki backup file download karo">⤓ Backup</button>
-      <button class="btn" id="importBtn" title="Backup file se trades wapas lao">⤒ Restore</button>
+      <button class="btn btn--gold" id="wordBtn" title="Download all months and trades, with screenshots, as one Word file">⤓ Word</button>
+      <button class="btn" id="exportBtn" title="Download a backup file of all trades">⤓ Backup</button>
+      <button class="btn" id="importBtn" title="Bring trades back from a backup file">⤒ Restore</button>
       <input type="file" id="importFile" accept="application/json" hidden>
       <button class="btn user" id="logoutBtn" title="Logout"><img id="userPic" alt="" referrerpolicy="no-referrer"><span id="userName"></span> · Logout</button>
     </div>
@@ -76,8 +76,8 @@
 
     <section class="main nofolder" id="noFolder">
       <div class="empty">
-        <h3>Pehle ek month banao</h3>
-        <p>"Create Month" dabao, month chuno, aur us month ke saare trades usi page me save karo.</p>
+        <h3>Create a month first</h3>
+        <p>Press "Create Month", pick the month, and save all of that month's trades on its page.</p>
         <button class="btn btn--gold" style="margin-top:18px" data-create>＋ Create Month</button>
       </div>
     </section>
@@ -90,7 +90,7 @@
     <button class="x" data-close>✕</button>
     <h2>Create Month</h2>
     <form class="form" id="folderForm">
-      <div class="f c4"><label>Kis month ka data hai?</label><input name="month" type="month" required></div>
+      <div class="f c4"><label>Which month is this data for?</label><input name="month" type="month" required></div>
       <div class="f c4"><label>Type</label>
         <div class="seg" data-k="fmode"><button type="button" data-v="Backtest">Backtest</button><button type="button" data-v="Journal">Journal (Live)</button></div>
       </div>
@@ -110,8 +110,14 @@
     <form class="form" id="form" autocomplete="off">
       <div class="f"><label>Trade No</label><input name="no" type="number" min="1" required></div>
       <div class="f"><label>Date</label><input name="date" type="date" required></div>
-      <div class="f"><label>Day</label><input name="day" list="weekdays" placeholder="M, Tu, W, T, F" autocomplete="off">
-        <datalist id="weekdays"><option value="Monday"><option value="Tuesday"><option value="Wednesday"><option value="Thursday"><option value="Friday"></datalist></div>
+      <div class="f"><label>Day</label>
+        <div class="daypick" id="daypick">
+          <input name="day" autocomplete="off">
+          <button type="button" class="daypick__btn" id="dayBtn" aria-label="Choose day">▼</button>
+          <div class="daypick__list" id="dayList">
+            <button type="button" data-day="Monday">Monday</button><button type="button" data-day="Tuesday">Tuesday</button><button type="button" data-day="Wednesday">Wednesday</button><button type="button" data-day="Thursday">Thursday</button><button type="button" data-day="Friday">Friday</button>
+          </div>
+        </div></div>
       <div class="f"><label>Time</label><input name="time" type="time"></div>
 
       <div class="f c4"><label>Session</label>
@@ -120,7 +126,7 @@
 
       <div class="sec">Screenshots</div>
       <div class="drop" id="drop" tabindex="0">
-        <div class="hint"><b>Click karke screenshots chuno</b> (ek saath kai bhi)<br>ya yahan drag &amp; drop karo, ya Cmd+V se paste karo</div>
+        <div class="hint"><b>Click to choose screenshots</b> (you can pick many at once)<br>or drag &amp; drop them here, or paste with Cmd+V</div>
       </div>
       <input type="file" id="shotFile" accept="image/*" multiple hidden>
 
@@ -139,7 +145,7 @@
           <button type="button" data-v="None">None</button>
           <button type="button" data-v="Other">Other</button>
         </div>
-        <input name="fibOther" class="hidden" placeholder="Apna fib level likho, jaise 0.886">
+        <input name="fibOther" class="hidden" placeholder="Type your fib level, e.g. 0.886">
       </div>
 
       <div class="sec">Bias</div>
@@ -161,6 +167,6 @@
 <div class="lightbox" id="lightbox"><img alt=""></div>
 <div class="toast" id="toast"></div>
 
-<script type="module" src="app.js?v=5"></script>
+<script type="module" src="app.js?v=7"></script>
 </body>
 </html>

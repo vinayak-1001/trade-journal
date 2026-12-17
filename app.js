@@ -56,11 +56,11 @@ function render() {
     const tp = ts.filter(t => t.result === 'TP').length;
     const [y, m] = f.month.split('-');
     return `<button class="page ${f.id === current ? 'on' : ''}" data-id="${f.id}">
-      <span class="page__ico">${MONTHS[+m - 1].slice(0, 3)}</span>
+      <span class="folder" style="--img:url(months/${m}.jpg)"><span class="folder__pic"></span><span class="folder__front">${MONTHS[+m - 1].slice(0, 3)}</span></span>
       <span><div class="page__name">${monthName(f.month)}</div>
       <div class="page__sub">${ts.length} trade${ts.length === 1 ? '' : 's'} ·<span class="w">${tp} TP</span></div></span>
     </button>`;
-  }).join('') : `<div class="none">Abhi koi ${mode} month nahi hai</div>`;
+  }).join('') : `<div class="none">No ${mode} months yet</div>`;
 
   const f = folder();
   $('#main').classList.toggle('hidden', !f);
@@ -95,8 +95,8 @@ function render() {
       </div>
     </article>`).join('') : `
     <div class="empty" style="grid-column:1/-1">
-      <h3>${filter === 'All' ? 'Is month me abhi koi trade nahi' : `No ${filter} trades`}</h3>
-      <p>"New Trade" dabao aur ${monthName(f.month)} ka trade add karo.</p>
+      <h3>${filter === 'All' ? 'No trades in this month yet' : `No ${filter} trades`}</h3>
+      <p>Press "New Trade" to add a trade for ${monthName(f.month)}.</p>
     </div>`;
 }
 
@@ -150,8 +150,8 @@ $('#folderForm').addEventListener('submit', async e => {
   const ym = e.target.month.value, m = getSeg('fmode') || mode;
   if (!ym) return;
   let f = folders.find(x => x.month === ym && x.mode === m);
-  if (f) toast(`${monthName(ym)} pehle se bana hai, wahi khol diya`);
-  else { f = { id: uid(), month: ym, mode: m, created: Date.now() }; await F.put(f); toast(`${monthName(ym)} page ban gaya`); }
+  if (f) toast(`${monthName(ym)} already exists, opened it`);
+  else { f = { id: uid(), month: ym, mode: m, created: Date.now() }; await F.put(f); toast(`${monthName(ym)} created`); }
   mode = m; localStorage.setItem('tj-mode', mode);
   setCurrent(f.id); filter = 'All'; $$('.chip').forEach(c => c.classList.toggle('on', c.dataset.r === 'All'));
   closeAll(); await load();
@@ -163,7 +163,7 @@ $('#pages').addEventListener('click', e => {
 $('#delFolderBtn').onclick = async () => {
   const f = folder(); if (!f) return;
   const n = trades.filter(t => t.folder === f.id).length;
-  if (!confirm(`${monthName(f.month)} page delete karna hai?${n ? ` Iske ${n} trades bhi delete honge.` : ''} Ye wapas nahi aayega.`)) return;
+  if (!confirm(`Delete ${monthName(f.month)}?${n ? ` Its ${n} trades will be deleted too.` : ''} This cannot be undone.`)) return;
   for (const t of trades.filter(t => t.folder === f.id)) await delTrade(t);
   await F.del(f.id); setCurrent(null); await load(); toast(`${monthName(f.month)} deleted`);
 };
@@ -174,7 +174,7 @@ function renderShots() {
   $('#drop').innerHTML = shots.length
     ? `<div class="thumbs">${shots.map((u, i) => `<div class="thumb" data-i="${i}"><img src="${u}" alt="screenshot ${i + 1}"><span class="thumb__n">${i + 1}</span><button type="button" class="thumb__x" data-rm="${i}" title="Remove">✕</button></div>`).join('')}
        <button type="button" class="thumb thumb--add" data-add>＋<small>Add more</small></button></div>`
-    : `<div class="hint"><b>Click karke screenshots chuno</b> (ek saath kai bhi)<br>ya yahan drag &amp; drop karo, ya Cmd+V se paste karo</div>`;
+    : `<div class="hint"><b>Click to choose screenshots</b> (you can pick many at once)<br>or drag &amp; drop them here, or paste with Cmd+V</div>`;
 }
 async function addFiles(files) {
   const imgs = [...files].filter(f => f && f.type.startsWith('image/'));
@@ -202,7 +202,8 @@ async function openForm(t) {
   setSeg('session', t?.session || '');
   setSeg('result', t?.result || '');
   TF.forEach(k => setSeg('bias-' + k, t?.bias?.[k] || ''));
-  updateDay();
+  f.day.value = t?.day || '';   // empty for a new trade; filled when a date is picked, typed, or chosen from the arrow
+  $('#daypick').classList.toggle('open', false);
   shots = loaded;
   renderShots();
   $('#formModal').classList.add('open');
@@ -212,7 +213,7 @@ function updateDay() { const v = $('#form').date.value; $('#form').day.value = v
 $('#form').date.addEventListener('input', updateDay);
 
 // Day: type a letter and the day fills in — M Monday, Tu Tuesday, W Wednesday, T (or Th) Thursday, F Friday.
-// Picking a date still fills it too; the list below the field offers Monday to Friday.
+// Picking a date fills it too. The Monday–Friday list opens only from the arrow button.
 const WEEKDAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'];
 const dayFor = s => { s = s.trim().toLowerCase(); if (!s) return ''; if (s === 't') return 'Thursday'; return WEEKDAYS.find(d => d.toLowerCase().startsWith(s)) || ''; };
 $('#form').day.addEventListener('input', e => {
@@ -222,6 +223,15 @@ $('#form').day.addEventListener('input', e => {
   el.value = d; el.setSelectionRange(typed.length, d.length);   // rest of the word stays selected, so typing on replaces it
 });
 $('#form').day.addEventListener('blur', e => { const d = dayFor(e.target.value); if (d) e.target.value = d; });
+$('#dayBtn').addEventListener('click', () => {
+  const open = $('#daypick').classList.toggle('open');
+  if (open) $$('#dayList button').forEach(b => b.classList.toggle('on', b.dataset.day === $('#form').day.value));
+});
+$('#dayList').addEventListener('click', e => {
+  const b = e.target.closest('[data-day]'); if (!b) return;
+  $('#form').day.value = b.dataset.day; $('#daypick').classList.toggle('open', false);
+});
+document.addEventListener('click', e => { if (!e.target.closest('#daypick')) $('#daypick').classList.toggle('open', false); });
 
 $('#form').addEventListener('submit', async e => {
   e.preventDefault();
@@ -243,7 +253,7 @@ $('#form').addEventListener('submit', async e => {
     await putTrade(t, [...shots], editing?.shotIds || []);
     closeAll(); await load();
     toast(editing ? `Trade #${t.no} updated` : `Trade #${t.no} saved`);
-  } catch (err) { console.error(err); toast('Save nahi hua, internet check karke dobara try karo'); }
+  } catch (err) { console.error(err); toast('Could not save. Check your internet and try again.'); }
   finally { btn.disabled = false; btn.textContent = 'Save Trade'; }
 });
 
@@ -317,7 +327,7 @@ async function openView(t) {
   $$('#detail .shot').forEach(el => el.addEventListener('click', () => openLightbox(srcs[+el.dataset.i])));
   $('#editBtn').onclick = () => { closeAll(); openForm(t); };
   $('#delBtn').onclick = async () => {
-    if (!confirm(`Trade #${t.no} delete karna hai? Ye wapas nahi aayega.`)) return;
+    if (!confirm(`Delete trade #${t.no}? This cannot be undone.`)) return;
     await delTrade(t); closeAll(); await load(); toast(`Trade #${t.no} deleted`);
   };
   $('#viewModal').classList.add('open');
@@ -342,7 +352,7 @@ $('#filters').addEventListener('click', e => {
 });
 
 $('#exportBtn').onclick = async () => {
-  toast('Backup ban raha hai…');
+  toast('Preparing backup…');
   const full = [];
   for (const t of trades) { const { shotIds, thumb, ...rest } = t; full.push({ ...rest, shots: await getShots(t) }); }
   const blob = new Blob([JSON.stringify({ app: 'trade-journal', v: 2, folders, trades: full }, null, 1)], { type: 'application/json' });
@@ -361,7 +371,7 @@ $('#importFile').addEventListener('change', async e => {
     const tl = Array.isArray(data) ? data : data.trades;
     if (!Array.isArray(tl)) throw new Error('bad file');
     for (const f of data.folders || []) if (f && f.id) await F.put(f);
-    toast('Restore ho raha hai…');
+    toast('Restoring…');
     for (const t of tl) {
       if (!t || !t.id) continue;
       const srcs = [];
@@ -371,12 +381,12 @@ $('#importFile').addEventListener('change', async e => {
       await putTrade(meta, srcs, trades.find(x => x.id === t.id)?.shotIds || []);
     }
     await load(); toast(`${tl.length} trades restored`);
-  } catch { toast('Ye backup file sahi nahi hai'); }
+  } catch { toast('This backup file is not valid'); }
 });
 
 // ---------- Word download: all months, every trade with its screenshots ----------
 $('#wordBtn').onclick = async () => {
-  if (!trades.length) { toast('Abhi koi trade nahi hai'); return; }
+  if (!trades.length) { toast('No trades yet'); return; }
   const b = $('#wordBtn'); b.disabled = true;
   try {
     await downloadWord({
@@ -384,8 +394,8 @@ $('#wordBtn').onclick = async () => {
       h: { fmtDate, fmtTime, monthName, rrNum, TF },
       onProgress: (i, n) => { b.textContent = `Word ${i}/${n}…`; },
     });
-    toast('Word file download ho gayi');
-  } catch (e) { console.error(e); toast('Word file nahi bani, dobara try karo'); }
+    toast('Word file downloaded');
+  } catch (e) { console.error(e); toast('Could not make the Word file. Please try again.'); }
   finally { b.disabled = false; b.textContent = '⤓ Word'; }
 };
 
@@ -399,7 +409,7 @@ onUser(async u => {
   $('#userPic').src = u.photoURL || '';
   $('#userPic').hidden = !u.photoURL;
   $('#userName').textContent = (u.displayName || u.email || '').split(' ')[0];
-  try { await load(); } catch (e) { console.error(e); toast('Data load nahi hua, internet check karke page refresh karo'); }
+  try { await load(); } catch (e) { console.error(e); toast('Could not load your data. Check your internet and refresh the page.'); }
 });
-$('#loginBtn').onclick = () => login().catch(e => { console.error(e); toast('Login nahi hua (' + (e.code || e.message) + ')'); });
-$('#logoutBtn').onclick = () => { if (confirm('Logout karna hai?')) logout(); };
+$('#loginBtn').onclick = () => login().catch(e => { console.error(e); toast('Login failed (' + (e.code || e.message) + ')'); });
+$('#logoutBtn').onclick = () => { if (confirm('Log out?')) logout(); };
