@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Trade Journal | Backtest &amp; Journal</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="wrap">
+
+  <header class="top">
+    <div class="brand">Trade <span>Journal</span><small>BACKTEST · JOURNAL · REVIEW</small></div>
+    <div class="actions">
+      <button class="btn" id="exportBtn" title="Saare trades ki backup file download karo">⤓ Backup</button>
+      <button class="btn" id="importBtn" title="Backup file se trades wapas lao">⤒ Restore</button>
+      <input type="file" id="importFile" accept="application/json" hidden>
+    </div>
+  </header>
+
+  <div class="layout">
+    <!-- Month pages, one below another -->
+    <aside class="side">
+      <div class="tabs" id="tabs">
+        <button class="tab on" data-mode="Backtest">Backtest <b id="cntBacktest">0</b></button>
+        <button class="tab" data-mode="Journal">Journal <b id="cntJournal">0</b></button>
+      </div>
+      <button class="btn btn--gold create" id="createBtn">＋ Create Month</button>
+      <nav class="pages" id="pages"></nav>
+    </aside>
+
+    <section class="main" id="main">
+      <div class="page-head">
+        <div>
+          <div class="page-kicker" id="pageKicker">Backtest</div>
+          <h1 class="page-title" id="pageTitle">—</h1>
+        </div>
+        <div class="actions">
+          <button class="btn btn--danger" id="delFolderBtn">Delete Month</button>
+          <button class="btn btn--gold" id="addBtn">＋ New Trade</button>
+        </div>
+      </div>
+
+      <div class="bar">
+        <div class="filters" id="filters">
+          <button class="chip on" data-r="All">All</button>
+          <button class="chip" data-r="TP">TP</button>
+          <button class="chip" data-r="SL">SL</button>
+        </div>
+      </div>
+
+      <section class="stats">
+        <div class="stat"><div class="k">Total Trades</div><div class="v" id="sTotal">0</div></div>
+        <div class="stat"><div class="k">TP</div><div class="v tp" id="sTP">0</div></div>
+        <div class="stat"><div class="k">SL</div><div class="v sl" id="sSL">0</div></div>
+        <div class="stat"><div class="k">Win Rate</div><div class="v gold" id="sWin">0%</div></div>
+        <div class="stat"><div class="k">Avg Max RR</div><div class="v" id="sRR">—</div></div>
+      </section>
+
+      <main class="grid" id="grid"></main>
+    </section>
+
+    <section class="main nofolder" id="noFolder">
+      <div class="empty">
+        <h3>Pehle ek month banao</h3>
+        <p>"Create Month" dabao, month chuno, aur us month ke saare trades usi page me save karo.</p>
+        <button class="btn btn--gold" style="margin-top:18px" data-create>＋ Create Month</button>
+      </div>
+    </section>
+  </div>
+</div>
+
+<!-- Create month page -->
+<div class="modal" id="folderModal">
+  <div class="sheet small">
+    <button class="x" data-close>✕</button>
+    <h2>Create Month</h2>
+    <form class="form" id="folderForm">
+      <div class="f c4"><label>Kis month ka data hai?</label><input name="month" type="month" required></div>
+      <div class="f c4"><label>Type</label>
+        <div class="seg" data-k="fmode"><button type="button" data-v="Backtest">Backtest</button><button type="button" data-v="Journal">Journal (Live)</button></div>
+      </div>
+      <div class="form-foot">
+        <button type="button" class="btn" data-close>Cancel</button>
+        <button type="submit" class="btn btn--gold">Create</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Add / edit trade -->
+<div class="modal" id="formModal">
+  <div class="sheet">
+    <button class="x" data-close>✕</button>
+    <h2 id="formTitle">New Trade</h2>
+    <form class="form" id="form" autocomplete="off">
+      <div class="f"><label>Trade No</label><input name="no" type="number" min="1" required></div>
+      <div class="f"><label>Date</label><input name="date" type="date" required></div>
+      <div class="f"><label>Day</label><input name="day" readonly placeholder="Auto"></div>
+      <div class="f"><label>Time</label><input name="time" type="time"></div>
+
+      <div class="f c4"><label>Session</label>
+        <div class="seg" data-k="session"><button type="button" data-v="Asian">Asian</button><button type="button" data-v="London">London</button><button type="button" data-v="New York">New York</button></div>
+      </div>
+
+      <div class="sec">Screenshots</div>
+      <div class="drop" id="drop" tabindex="0">
+        <div class="hint"><b>Click karke screenshots chuno</b> (ek saath kai bhi)<br>ya yahan drag &amp; drop karo, ya Cmd+V se paste karo</div>
+      </div>
+      <input type="file" id="shotFile" accept="image/*" multiple hidden>
+
+      <div class="sec">Trade Details</div>
+      <div class="f c4"><label>Reason</label><textarea name="reason" placeholder="Level M15 TJL-1, Entry on M15 Engulfing"></textarea></div>
+      <div class="f c4"><label>Result</label>
+        <div class="seg" data-k="result"><button type="button" data-v="TP">TP</button><button type="button" data-v="SL">SL</button></div>
+      </div>
+      <div class="f c4"><label>Entry</label><input name="entry" placeholder="Engulfing Type 1, M15 Engulfing"></div>
+      <div class="f c2"><label>Risk Reward — Minimum</label><input name="rrMin" placeholder="1:2"></div>
+      <div class="f c2"><label>Risk Reward — Maximum</label><input name="rrMax" placeholder="1:5"></div>
+      <div class="f c4"><label>Fib Level</label>
+        <div class="seg" data-k="fib">
+          <button type="button" data-v="Between 0.5 - 0.618">Between 0.5 – 0.618</button>
+          <button type="button" data-v="Between 0.71 - 0.79">Between 0.71 – 0.79</button>
+          <button type="button" data-v="None">None</button>
+          <button type="button" data-v="Other">Other</button>
+        </div>
+        <input name="fibOther" class="hidden" placeholder="Apna fib level likho, jaise 0.886">
+      </div>
+
+      <div class="sec">Bias</div>
+      <div class="bias-grid" id="biasGrid"></div>
+
+      <div class="form-foot">
+        <button type="button" class="btn" data-close>Cancel</button>
+        <button type="submit" class="btn btn--gold">Save Trade</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Trade detail -->
+<div class="modal" id="viewModal">
+  <div class="sheet detail" id="detail"></div>
+</div>
+
+<div class="lightbox" id="lightbox"><img alt=""></div>
+<div class="toast" id="toast"></div>
+
+<script src="app.js"></script>
+</body>
+</html>

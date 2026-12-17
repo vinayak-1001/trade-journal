@@ -1,0 +1,353 @@
+/* Trade Journal — month-wise pages. All data stays on this device (IndexedDB), screenshots included. */
+const TF = ['1D', 'H4', 'H1', 'M15'];
+const BIAS = ['Bullish', 'Bearish', 'Neutral'];
+const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+const $ = s => document.querySelector(s);
+const $$ = s => [...document.querySelectorAll(s)];
+
+// ---------- storage: folders (month pages) + trades ----------
+const dbp = new Promise((res, rej) => {
+  const r = indexedDB.open('trade-journal', 2);
+  r.onupgradeneeded = () => {
+    const d = r.result;
+    if (!d.objectStoreNames.contains('trades')) d.createObjectStore('trades', { keyPath: 'id' });
+    if (!d.objectStoreNames.contains('folders')) d.createObjectStore('folders', { keyPath: 'id' });
+  };
+  r.onsuccess = () => res(r.result);
+  r.onerror = () => rej(r.error);
+});
+const tx = async (store, mode, fn) => {
+  const d = await dbp;
+  return new Promise((res, rej) => {
+    const t = d.transaction(store, mode), req = fn(t.objectStore(store));
+    t.oncomplete = () => res(req?.result);
+    t.onerror = () => rej(t.error);
+  });
+};
+const store = name => ({
+  all: () => tx(name, 'readonly', s => s.getAll()),
+  put: v => tx(name, 'readwrite', s => s.put(v)),
+  del: id => tx(name, 'readwrite', s => s.delete(id)),
+});
+const T = store('trades'), F = store('folders');
+const uid = () => crypto.randomUUID ? crypto.randomUUID() : String(Date.now() + Math.random());
+
+// ---------- state ----------
+let trades = [], folders = [];
+let mode = localStorage.getItem('tj-mode') || 'Backtest';
+let current = localStorage.getItem('tj-folder');   // selected month page id
+let filter = 'All';
+let editing = null, shots = [];   // screenshots (data URLs) in the open form
+const shotsOf = t => t?.shots || (t?.shot ? [t.shot] : []);   // older trades had one `shot`
+
+const toast = msg => { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('show'), 2200); };
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const fmtDate = d => d ? d.split('-').reverse().join('-') : '';
+const fmtTime = t => { if (!t) return ''; let [h, m] = t.split(':').map(Number); const ap = h >= 12 ? 'PM' : 'AM'; h = h % 12 || 12; return `${h}.${String(m).padStart(2, '0')} ${ap}`; };
+const monthName = ym => { const [y, m] = ym.split('-'); return `${MONTHS[+m - 1]} ${y}`; };
+const rrNum = s => { const m = String(s || '').match(/([\d.]+)\s*$/); return m ? parseFloat(m[1]) : NaN; };
+const folder = () => folders.find(f => f.id === current);
+const setCurrent = id => { current = id; id ? localStorage.setItem('tj-folder', id) : localStorage.removeItem('tj-folder'); };
+
+async function load() {
+  [trades, folders] = await Promise.all([T.all(), F.all()]);
+  // older trades saved before month pages existed -> put them in a page for their month
+  for (const t of trades.filter(t => !t.folder && t.date)) {
+    const ym = t.date.slice(0, 7);
+    let f = folders.find(x => x.month === ym && x.mode === t.mode);
+    if (!f) { f = { id: uid(), month: ym, mode: t.mode || 'Backtest', created: Date.now() }; folders.push(f); await F.put(f); }
+    t.folder = f.id; await T.put(t);
+  }
+  render();
+}
+
+// ---------- render ----------
+function render() {
+  $$('.tab').forEach(b => b.classList.toggle('on', b.dataset.mode === mode));
+  $('#cntBacktest').textContent = folders.filter(f => f.mode === 'Backtest').length;
+  $('#cntJournal').textContent = folders.filter(f => f.mode === 'Journal').length;
+
+  const list = folders.filter(f => f.mode === mode).sort((a, b) => b.month.localeCompare(a.month));
+  if (!folder() || folder().mode !== mode) setCurrent(list[0]?.id || null);
+
+  $('#pages').innerHTML = list.length ? list.map(f => {
+    const ts = trades.filter(t => t.folder === f.id);
+    const tp = ts.filter(t => t.result === 'TP').length;
+    const [y, m] = f.month.split('-');
+    return `<button class="page ${f.id === current ? 'on' : ''}" data-id="${f.id}">
+      <span class="page__ico">${MONTHS[+m - 1].slice(0, 3)}</span>
+      <span><div class="page__name">${monthName(f.month)}</div>
+      <div class="page__sub">${ts.length} trade${ts.length === 1 ? '' : 's'} ·<span class="w">${tp} TP</span></div></span>
+    </button>`;
+  }).join('') : `<div class="none">Abhi koi ${mode} month nahi hai</div>`;
+
+  const f = folder();
+  $('#main').classList.toggle('hidden', !f);
+  $('#noFolder').classList.toggle('hidden', !!f);
+  if (!f) return;
+
+  $('#pageKicker').textContent = f.mode === 'Journal' ? 'Journal (Live)' : 'Backtest';
+  $('#pageTitle').textContent = monthName(f.month);
+
+  const inF = trades.filter(t => t.folder === f.id);
+  const tp = inF.filter(t => t.result === 'TP').length, sl = inF.filter(t => t.result === 'SL').length;
+  const rrs = inF.filter(t => t.result === 'TP').map(t => rrNum(t.rrMax)).filter(n => !isNaN(n));
+  $('#sTotal').textContent = inF.length;
+  $('#sTP').textContent = tp;
+  $('#sSL').textContent = sl;
+  $('#sWin').textContent = tp + sl ? Math.round(tp / (tp + sl) * 100) + '%' : '0%';
+  $('#sRR').textContent = rrs.length ? '1:' + (rrs.reduce((a, b) => a + b, 0) / rrs.length).toFixed(1) : '—';
+
+  const shown = inF.filter(t => filter === 'All' || t.result === filter)
+    .sort((a, b) => (b.date + b.time).localeCompare(a.date + a.time) || b.no - a.no);
+
+  $('#grid').innerHTML = shown.length ? shown.map(t => `
+    <article class="card" data-id="${t.id}">
+      <div class="card__img" style="${shotsOf(t)[0] ? `background-image:url(${shotsOf(t)[0]})` : ''}">${shotsOf(t).length ? '' : 'NO SCREENSHOT'}<span class="card__no">#${esc(t.no)}</span>${shotsOf(t).length > 1 ? `<span class="card__count">▣ ${shotsOf(t).length}</span>` : ''}</div>
+      <div class="card__body">
+        <div class="card__row"><span class="card__date">${fmtDate(t.date)} · ${esc(t.day?.slice(0, 3))} · ${fmtTime(t.time)}</span><span class="pill ${esc(t.result)}">${esc(t.result || '—')}</span></div>
+        <div class="card__reason">${esc(t.reason) || '<i style="opacity:.5">No reason added</i>'}</div>
+        <div class="card__row">
+          <div class="tags">${t.session ? `<span class="tag">${esc(t.session)}</span>` : ''}${t.rrMax ? `<span class="tag">RR ${esc(t.rrMax)}</span>` : ''}</div>
+          <div class="bias-mini">${TF.map(k => t.bias?.[k] ? `<span class="${t.bias[k]}" title="${k} ${t.bias[k]}">${k}</span>` : '').join('')}</div>
+        </div>
+      </div>
+    </article>`).join('') : `
+    <div class="empty" style="grid-column:1/-1">
+      <h3>${filter === 'All' ? 'Is month me abhi koi trade nahi' : `No ${filter} trades`}</h3>
+      <p>"New Trade" dabao aur ${monthName(f.month)} ka trade add karo.</p>
+    </div>`;
+}
+
+// ---------- segmented buttons ----------
+function setSeg(k, v) { $$(`.seg[data-k="${k}"] button`).forEach(b => b.classList.toggle('on', b.dataset.v === v)); }
+function getSeg(k) { return $(`.seg[data-k="${k}"] button.on`)?.dataset.v || ''; }
+$('#biasGrid').innerHTML = TF.map(k => `
+  <div class="bias-row"><b>${k}</b>
+    <div class="seg" data-k="bias-${k}">${BIAS.map(v => `<button type="button" data-v="${v}">${v}</button>`).join('')}</div>
+  </div>`).join('');
+document.addEventListener('click', e => {
+  const b = e.target.closest('.seg button');
+  if (!b) return;
+  const on = b.classList.contains('on'), k = b.parentElement.dataset.k;
+  b.parentElement.querySelectorAll('button').forEach(x => x.classList.remove('on'));
+  if (!on || k === 'fmode') b.classList.add('on');   // click again to clear (except type)
+  if (k === 'fib') showFibOther();
+});
+
+// Fib Level: preset ranges, None, or Other (type your own)
+const FIB_PRESETS = ['Between 0.5 - 0.618', 'Between 0.71 - 0.79', 'None'];
+function showFibOther() {
+  const on = getSeg('fib') === 'Other', inp = $('#form').fibOther;
+  inp.classList.toggle('hidden', !on);
+  if (on) inp.focus();
+}
+function setFib(v) {
+  const preset = FIB_PRESETS.includes(v);
+  setSeg('fib', !v ? '' : preset ? v : 'Other');
+  $('#form').fibOther.value = v && !preset ? v : '';
+  $('#form').fibOther.classList.toggle('hidden', !v || preset);
+}
+function getFib() {
+  const v = getSeg('fib');
+  return v === 'Other' ? $('#form').fibOther.value.trim() : v;
+}
+
+// ---------- create month page ----------
+function openFolderForm() {
+  const f = $('#folderForm');
+  f.reset();
+  f.month.value = new Date().toISOString().slice(0, 7);
+  setSeg('fmode', mode);
+  $('#folderModal').classList.add('open');
+  setTimeout(() => f.month.focus(), 50);
+}
+$('#createBtn').onclick = openFolderForm;
+document.addEventListener('click', e => { if (e.target.closest('[data-create]')) openFolderForm(); });
+$('#folderForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  const ym = e.target.month.value, m = getSeg('fmode') || mode;
+  if (!ym) return;
+  let f = folders.find(x => x.month === ym && x.mode === m);
+  if (f) toast(`${monthName(ym)} pehle se bana hai, wahi khol diya`);
+  else { f = { id: uid(), month: ym, mode: m, created: Date.now() }; await F.put(f); toast(`${monthName(ym)} page ban gaya`); }
+  mode = m; localStorage.setItem('tj-mode', mode);
+  setCurrent(f.id); filter = 'All'; $$('.chip').forEach(c => c.classList.toggle('on', c.dataset.r === 'All'));
+  closeAll(); await load();
+});
+$('#pages').addEventListener('click', e => {
+  const p = e.target.closest('.page'); if (!p) return;
+  setCurrent(p.dataset.id); render();
+});
+$('#delFolderBtn').onclick = async () => {
+  const f = folder(); if (!f) return;
+  const n = trades.filter(t => t.folder === f.id).length;
+  if (!confirm(`${monthName(f.month)} page delete karna hai?${n ? ` Iske ${n} trades bhi delete honge.` : ''} Ye wapas nahi aayega.`)) return;
+  for (const t of trades.filter(t => t.folder === f.id)) await T.del(t.id);
+  await F.del(f.id); setCurrent(null); await load(); toast(`${monthName(f.month)} deleted`);
+};
+
+// ---------- trade form ----------
+function renderShots() {
+  $('#drop').classList.toggle('has', shots.length > 0);
+  $('#drop').innerHTML = shots.length
+    ? `<div class="thumbs">${shots.map((u, i) => `<div class="thumb" data-i="${i}"><img src="${u}" alt="screenshot ${i + 1}"><span class="thumb__n">${i + 1}</span><button type="button" class="thumb__x" data-rm="${i}" title="Remove">✕</button></div>`).join('')}
+       <button type="button" class="thumb thumb--add" data-add>＋<small>Add more</small></button></div>`
+    : `<div class="hint"><b>Click karke screenshots chuno</b> (ek saath kai bhi)<br>ya yahan drag &amp; drop karo, ya Cmd+V se paste karo</div>`;
+}
+async function addFiles(files) {
+  const imgs = [...files].filter(f => f && f.type.startsWith('image/'));
+  for (const f of imgs) shots.push(await readImg(f));
+  renderShots();
+  return imgs.length;
+}
+function openForm(t) {
+  const fo = t ? folders.find(x => x.id === t.folder) : folder();
+  if (!fo) { openFolderForm(); return; }
+  editing = t || null;
+  const f = $('#form');
+  f.reset();
+  $('#formTitle').textContent = (t ? `Edit Trade #${t.no}` : 'New Trade') + ` · ${monthName(fo.month)}`;
+  const nextNo = Math.max(0, ...trades.filter(x => x.folder === fo.id).map(x => +x.no || 0)) + 1;
+  const today = new Date().toISOString().slice(0, 10);
+  f.no.value = t ? t.no : nextNo;
+  f.date.value = t ? t.date : (today.startsWith(fo.month) ? today : fo.month + '-01');
+  f.date.min = fo.month + '-01';
+  f.date.max = fo.month + '-' + new Date(+fo.month.slice(0, 4), +fo.month.slice(5), 0).getDate();
+  f.time.value = t?.time || '';
+  ['reason', 'entry', 'rrMin', 'rrMax'].forEach(k => f[k].value = t?.[k] || '');
+  setFib(t?.fib || '');
+  setSeg('session', t?.session || '');
+  setSeg('result', t?.result || '');
+  TF.forEach(k => setSeg('bias-' + k, t?.bias?.[k] || ''));
+  updateDay();
+  shots = [...shotsOf(t)];
+  renderShots();
+  $('#formModal').classList.add('open');
+  $('#formModal').scrollTop = 0;
+}
+function updateDay() { const v = $('#form').date.value; $('#form').day.value = v ? DAYS[new Date(v + 'T12:00:00').getDay()] : ''; }
+$('#form').date.addEventListener('input', updateDay);
+
+$('#form').addEventListener('submit', async e => {
+  e.preventDefault();
+  const f = e.target, fo = editing ? folders.find(x => x.id === editing.folder) : folder();
+  const t = {
+    id: editing?.id || uid(),
+    created: editing?.created || Date.now(),
+    folder: fo.id, mode: fo.mode,
+    no: +f.no.value, date: f.date.value, day: f.day.value, time: f.time.value,
+    session: getSeg('session'), result: getSeg('result'),
+    reason: f.reason.value.trim(), entry: f.entry.value.trim(),
+    rrMin: f.rrMin.value.trim(), rrMax: f.rrMax.value.trim(), fib: getFib(),
+    bias: Object.fromEntries(TF.map(k => [k, getSeg('bias-' + k)])),
+    shots: [...shots],
+  };
+  await T.put(t);
+  closeAll(); await load();
+  toast(editing ? `Trade #${t.no} updated` : `Trade #${t.no} saved`);
+});
+
+// screenshot: click, drag-drop, paste (big images are shrunk so storage stays light)
+const readImg = file => new Promise(res => {
+  const img = new Image(), url = URL.createObjectURL(file);
+  img.onload = () => {
+    const s = Math.min(1, 2200 / Math.max(img.width, img.height));
+    const c = document.createElement('canvas'); c.width = img.width * s; c.height = img.height * s;
+    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+    URL.revokeObjectURL(url); res(c.toDataURL('image/jpeg', .9));
+  };
+  img.src = url;
+});
+$('#drop').addEventListener('click', e => {
+  const x = e.target.closest('[data-rm]');
+  if (x) { shots.splice(+x.dataset.rm, 1); renderShots(); return; }
+  const th = e.target.closest('.thumb[data-i]');
+  if (th) { openLightbox(shots[+th.dataset.i]); return; }
+  $('#shotFile').click();   // empty area or "Add more"
+});
+$('#shotFile').addEventListener('change', async e => { await addFiles(e.target.files); e.target.value = ''; });
+['dragenter', 'dragover'].forEach(ev => $('#drop').addEventListener(ev, e => { e.preventDefault(); $('#drop').classList.add('over'); }));
+['dragleave', 'drop'].forEach(ev => $('#drop').addEventListener(ev, e => { e.preventDefault(); $('#drop').classList.remove('over'); }));
+$('#drop').addEventListener('drop', e => addFiles(e.dataTransfer.files));
+document.addEventListener('paste', async e => {
+  if (!$('#formModal').classList.contains('open')) return;
+  const files = [...e.clipboardData.items].filter(i => i.type.startsWith('image/')).map(i => i.getAsFile());
+  if (files.length) { e.preventDefault(); await addFiles(files); toast(`Screenshot ${shots.length} pasted`); }
+});
+
+// ---------- trade detail (laid out like the user's journal page) ----------
+function openView(t) {
+  $('#detail').innerHTML = `
+    <button class="x" data-close>✕</button>
+    <div class="meta">
+      <span><b>Date</b>${fmtDate(t.date)}</span>
+      <span><b>Day</b>${esc(t.day)}</span>
+      <span><b>Session</b>${esc(t.session) || '—'}</span>
+      <span><b>Time</b>${fmtTime(t.time) || '—'}</span>
+      <span class="no">Trade no- ${esc(t.no)}</span>
+    </div>
+    ${shotsOf(t).map((u, i) => `<div class="shot" data-i="${i}"><img src="${u}" alt="trade screenshot ${i + 1}">${shotsOf(t).length > 1 ? `<span class="shot__n">${i + 1} / ${shotsOf(t).length}</span>` : ''}</div>`).join('')}
+    <dl>
+      <dt>Reason</dt><dd>${esc(t.reason) || '—'}</dd>
+      <dt>Result</dt><dd><span class="pill ${esc(t.result)}">${esc(t.result) || '—'}</span></dd>
+      <dt>Entry</dt><dd>${esc(t.entry) || '—'}</dd>
+      <dt>Risk Reward</dt><dd>Minimum - ${esc(t.rrMin) || '—'} &nbsp;&amp;&nbsp; Maximum - ${esc(t.rrMax) || '—'}</dd>
+      <dt>Fib Level</dt><dd>${esc(t.fib) || '—'}</dd>
+      <dt>Bias</dt><dd><div class="bias-list">${TF.map(k => `<span>${k}</span><span class="${t.bias?.[k] || ''}">${t.bias?.[k] || '—'}</span>`).join('')}</div></dd>
+    </dl>
+    <div class="foot">
+      <button class="btn btn--danger" id="delBtn">Delete</button>
+      <button class="btn btn--gold" id="editBtn">Edit</button>
+    </div>`;
+  $$('#detail .shot').forEach(el => el.addEventListener('click', () => openLightbox(shotsOf(t)[+el.dataset.i])));
+  $('#editBtn').onclick = () => { closeAll(); openForm(t); };
+  $('#delBtn').onclick = async () => {
+    if (!confirm(`Trade #${t.no} delete karna hai? Ye wapas nahi aayega.`)) return;
+    await T.del(t.id); closeAll(); await load(); toast(`Trade #${t.no} deleted`);
+  };
+  $('#viewModal').classList.add('open');
+  $('#viewModal').scrollTop = 0;
+}
+function openLightbox(src) { $('#lightbox img').src = src; $('#lightbox').classList.add('open'); }
+$('#lightbox').addEventListener('click', () => $('#lightbox').classList.remove('open'));
+function closeAll() { $$('.modal').forEach(m => m.classList.remove('open')); }
+document.addEventListener('click', e => { if (e.target.closest('[data-close]') || e.target.classList.contains('modal')) closeAll(); });
+document.addEventListener('keydown', e => {
+  if (e.key !== 'Escape') return;
+  if ($('#lightbox').classList.contains('open')) $('#lightbox').classList.remove('open'); else closeAll();
+});
+
+// ---------- misc controls ----------
+$('#addBtn').onclick = () => openForm();
+$('#grid').addEventListener('click', e => { const c = e.target.closest('.card'); if (c) openView(trades.find(t => t.id === c.dataset.id)); });
+$('#tabs').addEventListener('click', e => { const b = e.target.closest('.tab'); if (!b) return; mode = b.dataset.mode; localStorage.setItem('tj-mode', mode); render(); });
+$('#filters').addEventListener('click', e => {
+  const b = e.target.closest('.chip'); if (!b) return;
+  filter = b.dataset.r; $$('.chip').forEach(c => c.classList.toggle('on', c === b)); render();
+});
+
+$('#exportBtn').onclick = () => {
+  const blob = new Blob([JSON.stringify({ app: 'trade-journal', v: 2, folders, trades }, null, 1)], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `trade-journal-backup-${new Date().toISOString().slice(0, 10)}.json`;
+  a.click(); URL.revokeObjectURL(a.href);
+  toast(`${folders.length} months, ${trades.length} trades backed up`);
+};
+$('#importBtn').onclick = () => $('#importFile').click();
+$('#importFile').addEventListener('change', async e => {
+  const file = e.target.files[0]; e.target.value = '';
+  if (!file) return;
+  try {
+    const data = JSON.parse(await file.text());
+    const tl = Array.isArray(data) ? data : data.trades;
+    if (!Array.isArray(tl)) throw new Error('bad file');
+    for (const f of data.folders || []) if (f && f.id) await F.put(f);
+    for (const t of tl) if (t && t.id) await T.put(t);
+    await load(); toast(`${tl.length} trades restored`);
+  } catch { toast('Ye backup file sahi nahi hai'); }
+});
+
+load();
