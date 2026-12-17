@@ -1,4 +1,6 @@
-/* Trade Journal — month-wise pages. All data stays on this device (IndexedDB), screenshots included. */
+/* Trade Journal — month-wise pages. Data is saved online in the signed-in user's account (see cloud.js), screenshots included. */
+import { onUser, login, logout, store, getShots, putTrade, delTrade } from './cloud.js';
+import { downloadWord } from './word.js';
 const TF = ['1D', 'H4', 'H1', 'M15'];
 const BIAS = ['Bullish', 'Bearish', 'Neutral'];
 const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
@@ -6,30 +8,7 @@ const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 
 const $ = s => document.querySelector(s);
 const $$ = s => [...document.querySelectorAll(s)];
 
-// ---------- storage: folders (month pages) + trades ----------
-const dbp = new Promise((res, rej) => {
-  const r = indexedDB.open('trade-journal', 2);
-  r.onupgradeneeded = () => {
-    const d = r.result;
-    if (!d.objectStoreNames.contains('trades')) d.createObjectStore('trades', { keyPath: 'id' });
-    if (!d.objectStoreNames.contains('folders')) d.createObjectStore('folders', { keyPath: 'id' });
-  };
-  r.onsuccess = () => res(r.result);
-  r.onerror = () => rej(r.error);
-});
-const tx = async (store, mode, fn) => {
-  const d = await dbp;
-  return new Promise((res, rej) => {
-    const t = d.transaction(store, mode), req = fn(t.objectStore(store));
-    t.oncomplete = () => res(req?.result);
-    t.onerror = () => rej(t.error);
-  });
-};
-const store = name => ({
-  all: () => tx(name, 'readonly', s => s.getAll()),
-  put: v => tx(name, 'readwrite', s => s.put(v)),
-  del: id => tx(name, 'readwrite', s => s.delete(id)),
-});
+// ---------- storage: folders (month pages) + trades, online per user ----------
 const T = store('trades'), F = store('folders');
 const uid = () => crypto.randomUUID ? crypto.randomUUID() : String(Date.now() + Math.random());
 
@@ -39,7 +18,8 @@ let mode = localStorage.getItem('tj-mode') || 'Backtest';
 let current = localStorage.getItem('tj-folder');   // selected month page id
 let filter = 'All';
 let editing = null, shots = [];   // screenshots (data URLs) in the open form
-const shotsOf = t => t?.shots || (t?.shot ? [t.shot] : []);   // older trades had one `shot`
+const shotCount = t => (t?.shotIds || []).length;
+let me = null;   // signed-in user
 
 const toast = msg => { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('show'), 2200); };
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -104,7 +84,7 @@ function render() {
 
   $('#grid').innerHTML = shown.length ? shown.map(t => `
     <article class="card" data-id="${t.id}">
-      <div class="card__img" style="${shotsOf(t)[0] ? `background-image:url(${shotsOf(t)[0]})` : ''}">${shotsOf(t).length ? '' : 'NO SCREENSHOT'}<span class="card__no">#${esc(t.no)}</span>${shotsOf(t).length > 1 ? `<span class="card__count">▣ ${shotsOf(t).length}</span>` : ''}</div>
+      <div class="card__img" style="${t.thumb ? `background-image:url(${t.thumb})` : ''}">${shotCount(t) ? '' : 'NO SCREENSHOT'}<span class="card__no">#${esc(t.no)}</span>${shotCount(t) > 1 ? `<span class="card__count">▣ ${shotCount(t)}</span>` : ''}</div>
       <div class="card__body">
         <div class="card__row"><span class="card__date">${fmtDate(t.date)} · ${esc(t.day?.slice(0, 3))} · ${fmtTime(t.time)}</span><span class="pill ${esc(t.result)}">${esc(t.result || '—')}</span></div>
         <div class="card__reason">${esc(t.reason) || '<i style="opacity:.5">No reason added</i>'}</div>
@@ -184,7 +164,7 @@ $('#delFolderBtn').onclick = async () => {
   const f = folder(); if (!f) return;
   const n = trades.filter(t => t.folder === f.id).length;
   if (!confirm(`${monthName(f.month)} page delete karna hai?${n ? ` Iske ${n} trades bhi delete honge.` : ''} Ye wapas nahi aayega.`)) return;
-  for (const t of trades.filter(t => t.folder === f.id)) await T.del(t.id);
+  for (const t of trades.filter(t => t.folder === f.id)) await delTrade(t);
   await F.del(f.id); setCurrent(null); await load(); toast(`${monthName(f.month)} deleted`);
 };
 
@@ -202,9 +182,10 @@ async function addFiles(files) {
   renderShots();
   return imgs.length;
 }
-function openForm(t) {
+async function openForm(t) {
   const fo = t ? folders.find(x => x.id === t.folder) : folder();
   if (!fo) { openFolderForm(); return; }
+  const loaded = t ? await getShots(t) : [];
   editing = t || null;
   const f = $('#form');
   f.reset();
@@ -222,13 +203,25 @@ function openForm(t) {
   setSeg('result', t?.result || '');
   TF.forEach(k => setSeg('bias-' + k, t?.bias?.[k] || ''));
   updateDay();
-  shots = [...shotsOf(t)];
+  shots = loaded;
   renderShots();
   $('#formModal').classList.add('open');
   $('#formModal').scrollTop = 0;
 }
 function updateDay() { const v = $('#form').date.value; $('#form').day.value = v ? DAYS[new Date(v + 'T12:00:00').getDay()] : ''; }
 $('#form').date.addEventListener('input', updateDay);
+
+// Day: type a letter and the day fills in — M Monday, Tu Tuesday, W Wednesday, T (or Th) Thursday, F Friday.
+// Picking a date still fills it too; the list below the field offers Monday to Friday.
+const WEEKDAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'];
+const dayFor = s => { s = s.trim().toLowerCase(); if (!s) return ''; if (s === 't') return 'Thursday'; return WEEKDAYS.find(d => d.toLowerCase().startsWith(s)) || ''; };
+$('#form').day.addEventListener('input', e => {
+  if (e.inputType?.startsWith('delete')) return;   // let backspace work normally
+  const el = e.target, typed = el.value, d = dayFor(typed);
+  if (!d || d === typed) return;
+  el.value = d; el.setSelectionRange(typed.length, d.length);   // rest of the word stays selected, so typing on replaces it
+});
+$('#form').day.addEventListener('blur', e => { const d = dayFor(e.target.value); if (d) e.target.value = d; });
 
 $('#form').addEventListener('submit', async e => {
   e.preventDefault();
@@ -242,23 +235,42 @@ $('#form').addEventListener('submit', async e => {
     reason: f.reason.value.trim(), entry: f.entry.value.trim(),
     rrMin: f.rrMin.value.trim(), rrMax: f.rrMax.value.trim(), fib: getFib(),
     bias: Object.fromEntries(TF.map(k => [k, getSeg('bias-' + k)])),
-    shots: [...shots],
+    thumb: await thumbOf(shots[0]),
   };
-  await T.put(t);
-  closeAll(); await load();
-  toast(editing ? `Trade #${t.no} updated` : `Trade #${t.no} saved`);
+  const btn = f.querySelector('[type=submit]');
+  btn.disabled = true; btn.textContent = 'Saving…';
+  try {
+    await putTrade(t, [...shots], editing?.shotIds || []);
+    closeAll(); await load();
+    toast(editing ? `Trade #${t.no} updated` : `Trade #${t.no} saved`);
+  } catch (err) { console.error(err); toast('Save nahi hua, internet check karke dobara try karo'); }
+  finally { btn.disabled = false; btn.textContent = 'Save Trade'; }
 });
 
-// screenshot: click, drag-drop, paste (big images are shrunk so storage stays light)
+// screenshot: click, drag-drop, paste (big images are shrunk so each one fits in one online doc, under 1 MB)
+const MAX_SHOT = 900000;
+const shrink = (img, max, q) => {
+  const s = Math.min(1, max / Math.max(img.width, img.height));
+  const c = document.createElement('canvas'); c.width = Math.round(img.width * s); c.height = Math.round(img.height * s);
+  c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+  return c.toDataURL('image/jpeg', q);
+};
 const readImg = file => new Promise(res => {
   const img = new Image(), url = URL.createObjectURL(file);
   img.onload = () => {
-    const s = Math.min(1, 2200 / Math.max(img.width, img.height));
-    const c = document.createElement('canvas'); c.width = img.width * s; c.height = img.height * s;
-    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
-    URL.revokeObjectURL(url); res(c.toDataURL('image/jpeg', .9));
+    let max = 1920, q = .85, out = shrink(img, max, q);
+    while (out.length > MAX_SHOT && max > 700) { max *= .85; q = Math.max(.6, q - .05); out = shrink(img, max, q); }
+    URL.revokeObjectURL(url); res(out);
   };
   img.src = url;
+});
+// small copy of the first screenshot for the month grid, so the grid loads without the full images
+const thumbOf = src => new Promise(res => {
+  if (!src) return res('');
+  const img = new Image();
+  img.onload = () => res(shrink(img, 560, .72));
+  img.onerror = () => res('');
+  img.src = src;
 });
 $('#drop').addEventListener('click', e => {
   const x = e.target.closest('[data-rm]');
@@ -278,7 +290,8 @@ document.addEventListener('paste', async e => {
 });
 
 // ---------- trade detail (laid out like the user's journal page) ----------
-function openView(t) {
+async function openView(t) {
+  const srcs = await getShots(t);
   $('#detail').innerHTML = `
     <button class="x" data-close>✕</button>
     <div class="meta">
@@ -288,7 +301,7 @@ function openView(t) {
       <span><b>Time</b>${fmtTime(t.time) || '—'}</span>
       <span class="no">Trade no- ${esc(t.no)}</span>
     </div>
-    ${shotsOf(t).map((u, i) => `<div class="shot" data-i="${i}"><img src="${u}" alt="trade screenshot ${i + 1}">${shotsOf(t).length > 1 ? `<span class="shot__n">${i + 1} / ${shotsOf(t).length}</span>` : ''}</div>`).join('')}
+    ${srcs.map((u, i) => `<div class="shot" data-i="${i}"><img src="${u}" alt="trade screenshot ${i + 1}">${srcs.length > 1 ? `<span class="shot__n">${i + 1} / ${srcs.length}</span>` : ''}</div>`).join('')}
     <dl>
       <dt>Reason</dt><dd>${esc(t.reason) || '—'}</dd>
       <dt>Result</dt><dd><span class="pill ${esc(t.result)}">${esc(t.result) || '—'}</span></dd>
@@ -301,11 +314,11 @@ function openView(t) {
       <button class="btn btn--danger" id="delBtn">Delete</button>
       <button class="btn btn--gold" id="editBtn">Edit</button>
     </div>`;
-  $$('#detail .shot').forEach(el => el.addEventListener('click', () => openLightbox(shotsOf(t)[+el.dataset.i])));
+  $$('#detail .shot').forEach(el => el.addEventListener('click', () => openLightbox(srcs[+el.dataset.i])));
   $('#editBtn').onclick = () => { closeAll(); openForm(t); };
   $('#delBtn').onclick = async () => {
     if (!confirm(`Trade #${t.no} delete karna hai? Ye wapas nahi aayega.`)) return;
-    await T.del(t.id); closeAll(); await load(); toast(`Trade #${t.no} deleted`);
+    await delTrade(t); closeAll(); await load(); toast(`Trade #${t.no} deleted`);
   };
   $('#viewModal').classList.add('open');
   $('#viewModal').scrollTop = 0;
@@ -328,8 +341,11 @@ $('#filters').addEventListener('click', e => {
   filter = b.dataset.r; $$('.chip').forEach(c => c.classList.toggle('on', c === b)); render();
 });
 
-$('#exportBtn').onclick = () => {
-  const blob = new Blob([JSON.stringify({ app: 'trade-journal', v: 2, folders, trades }, null, 1)], { type: 'application/json' });
+$('#exportBtn').onclick = async () => {
+  toast('Backup ban raha hai…');
+  const full = [];
+  for (const t of trades) { const { shotIds, thumb, ...rest } = t; full.push({ ...rest, shots: await getShots(t) }); }
+  const blob = new Blob([JSON.stringify({ app: 'trade-journal', v: 2, folders, trades: full }, null, 1)], { type: 'application/json' });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
   a.download = `trade-journal-backup-${new Date().toISOString().slice(0, 10)}.json`;
@@ -345,9 +361,45 @@ $('#importFile').addEventListener('change', async e => {
     const tl = Array.isArray(data) ? data : data.trades;
     if (!Array.isArray(tl)) throw new Error('bad file');
     for (const f of data.folders || []) if (f && f.id) await F.put(f);
-    for (const t of tl) if (t && t.id) await T.put(t);
+    toast('Restore ho raha hai…');
+    for (const t of tl) {
+      if (!t || !t.id) continue;
+      const srcs = [];
+      for (const u of t.shots || (t.shot ? [t.shot] : [])) srcs.push(u.length > MAX_SHOT ? await readImg(await (await fetch(u)).blob()) : u);
+      const { shots: _s, shot: _o, ...meta } = t;
+      meta.thumb = await thumbOf(srcs[0]);
+      await putTrade(meta, srcs, trades.find(x => x.id === t.id)?.shotIds || []);
+    }
     await load(); toast(`${tl.length} trades restored`);
   } catch { toast('Ye backup file sahi nahi hai'); }
 });
 
-load();
+// ---------- Word download: all months, every trade with its screenshots ----------
+$('#wordBtn').onclick = async () => {
+  if (!trades.length) { toast('Abhi koi trade nahi hai'); return; }
+  const b = $('#wordBtn'); b.disabled = true;
+  try {
+    await downloadWord({
+      folders, trades, getShots, who: me?.displayName || me?.email || '',
+      h: { fmtDate, fmtTime, monthName, rrNum, TF },
+      onProgress: (i, n) => { b.textContent = `Word ${i}/${n}…`; },
+    });
+    toast('Word file download ho gayi');
+  } catch (e) { console.error(e); toast('Word file nahi bani, dobara try karo'); }
+  finally { b.disabled = false; b.textContent = '⤓ Word'; }
+};
+
+// ---------- login ----------
+onUser(async u => {
+  me = u;
+  document.body.classList.remove('booting');
+  document.body.classList.toggle('signed-in', !!u);
+  closeAll();
+  if (!u) { trades = []; folders = []; return; }
+  $('#userPic').src = u.photoURL || '';
+  $('#userPic').hidden = !u.photoURL;
+  $('#userName').textContent = (u.displayName || u.email || '').split(' ')[0];
+  try { await load(); } catch (e) { console.error(e); toast('Data load nahi hua, internet check karke page refresh karo'); }
+});
+$('#loginBtn').onclick = () => login().catch(e => { console.error(e); toast('Login nahi hua (' + (e.code || e.message) + ')'); });
+$('#logoutBtn').onclick = () => { if (confirm('Logout karna hai?')) logout(); };

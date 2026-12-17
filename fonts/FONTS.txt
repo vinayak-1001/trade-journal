@@ -1,0 +1,6 @@
+Fonts in this folder are licensed under the SIL Open Font License 1.1 (full text in OFL.txt).
+
+BodoniModa-Display.woff: Bodoni Moda — Copyright 2020 The Bodoni Moda Project Authors (https://github.com/indestructible-type/Bodoni)
+DMSerifDisplay-Regular.woff: DM Serif Display — Copyright 2014 - 2017 Adobe Systems Incorporated (http://www.adobe.com/), with Reserved Font Name 'Source'. Copyright 2019 Google LLC.
+JetBrainsMono-Variable.ttf: JetBrains Mono — Copyright 2020 The JetBrains Mono Project Authors (https://github.com/JetBrains/JetBrainsMono)
+Montserrat-300-800.woff: Montserrat Thin — Copyright 2011 The Montserrat Project Authors (https://github.com/JulietaUla/Montserrat)

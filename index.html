@@ -4,17 +4,31 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Trade Journal | Backtest &amp; Journal</title>
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=4">
 </head>
-<body>
+<body class="booting">
+<!-- Login screen (shown until the user signs in with Google) -->
+<section class="gate" id="gate">
+  <div class="gate__box">
+    <div class="brand">Trade <span>Journal</span><small>BACKTEST · JOURNAL · REVIEW</small></div>
+    <p>Apne Google account se login karo. Aapke months, trades aur screenshots online save rahenge, aur kisi bhi phone ya laptop se khul jaayenge.</p>
+    <button class="btn btn--gold gate__btn" id="loginBtn">
+      <svg viewBox="0 0 48 48" width="20" height="20" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-7.9l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>
+      Continue with Google
+    </button>
+  </div>
+</section>
+
 <div class="wrap">
 
   <header class="top">
     <div class="brand">Trade <span>Journal</span><small>BACKTEST · JOURNAL · REVIEW</small></div>
     <div class="actions">
+      <button class="btn btn--gold" id="wordBtn" title="Saare months ke trades, screenshots ke saath, ek Word file me download karo">⤓ Word</button>
       <button class="btn" id="exportBtn" title="Saare trades ki backup file download karo">⤓ Backup</button>
       <button class="btn" id="importBtn" title="Backup file se trades wapas lao">⤒ Restore</button>
       <input type="file" id="importFile" accept="application/json" hidden>
+      <button class="btn user" id="logoutBtn" title="Logout"><img id="userPic" alt="" referrerpolicy="no-referrer"><span id="userName"></span> · Logout</button>
     </div>
   </header>
 
@@ -96,7 +110,8 @@
     <form class="form" id="form" autocomplete="off">
       <div class="f"><label>Trade No</label><input name="no" type="number" min="1" required></div>
       <div class="f"><label>Date</label><input name="date" type="date" required></div>
-      <div class="f"><label>Day</label><input name="day" readonly placeholder="Auto"></div>
+      <div class="f"><label>Day</label><input name="day" list="weekdays" placeholder="M, Tu, W, T, F" autocomplete="off">
+        <datalist id="weekdays"><option value="Monday"><option value="Tuesday"><option value="Wednesday"><option value="Thursday"><option value="Friday"></datalist></div>
       <div class="f"><label>Time</label><input name="time" type="time"></div>
 
       <div class="f c4"><label>Session</label>
@@ -146,6 +161,6 @@
 <div class="lightbox" id="lightbox"><img alt=""></div>
 <div class="toast" id="toast"></div>
 
-<script src="app.js"></script>
+<script type="module" src="app.js?v=4"></script>
 </body>
 </html>

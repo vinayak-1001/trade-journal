@@ -1,8 +1,10 @@
-/* Trade Journal — fonts from the user's Reel Fonts, picked with the font guide (KB 11):
-   Imbue Medium (OFL, condensed didone, the Soria look) for big headings,
-   Satoshi (ITF free licence, commercial OK, the Ranade look) for all text. */
-@font-face { font-family: 'Imbue'; src: url('fonts/Imbue-Medium.otf') format('opentype'); font-weight: 400 500; font-display: swap; }
-@font-face { font-family: 'Satoshi'; src: url('fonts/Satoshi-Variable.ttf') format('truetype'); font-weight: 300 900; font-display: swap; }
+/* Trade Journal fonts (all free, OFL), chosen as free look-alikes of the user's references:
+   Montserrat ExtraBold = Musero (big headings), Montserrat Light = Ertinas (text),
+   DM Serif Display (the real one, from Google Fonts) = small serif headings and numbers,
+   Bodoni Moda Display = Wasted Vindey (the "Journal" word only). Latin subsets made with fontTools. */
+@font-face { font-family: 'Montserrat'; src: url('fonts/Montserrat-300-800.woff') format('woff'); font-weight: 300 800; font-display: swap; }
+@font-face { font-family: 'DM Serif Display'; src: url('fonts/DMSerifDisplay-Regular.woff') format('woff'); font-weight: 400; font-display: swap; }
+@font-face { font-family: 'Bodoni Moda Display'; src: url('fonts/BodoniModa-Display.woff') format('woff'); font-weight: 400; font-display: swap; }
 @font-face { font-family: 'JetBrains Mono'; src: url('fonts/JetBrainsMono-Variable.ttf') format('truetype'); font-weight: 100 800; font-display: swap; }
 
 :root {
@@ -27,13 +29,15 @@
   --bull: #1f8a5c;
   --bear: #c23b4e;
   --shadow: 0 1px 2px rgba(17,45,78,.05), 0 4px 14px rgba(17,45,78,.06);
-  --head: 'Imbue', 'Didot', Georgia, serif;
-  --body: 'Satoshi', 'Helvetica Neue', sans-serif;
+  --head: 'Montserrat', 'Helvetica Neue', sans-serif;
+  --serif: 'DM Serif Display', Georgia, serif;
+  --display: 'Bodoni Moda Display', 'Didot', Georgia, serif;
+  --body: 'Montserrat', 'Helvetica Neue', sans-serif;
   --mono: 'JetBrains Mono', ui-monospace, monospace;
   --r: 14px;
 }
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
-body { background: var(--bg); color: var(--text); font-family: var(--body); font-size: 15px; min-height: 100vh;
+body { background: var(--bg); color: var(--text); font-family: var(--body); font-weight: 300; font-size: 15px; min-height: 100vh;
   background-image: none; }
 button, input, select, textarea { font: inherit; color: inherit; }
 button { cursor: pointer; }
@@ -41,9 +45,9 @@ button { cursor: pointer; }
 
 /* Top bar */
 .top { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 26px 0 22px; flex-wrap: wrap; }
-.brand { font-family: var(--head); font-size: 48px; letter-spacing: -.01em;  line-height: 1; }
-.brand span { color: var(--blue); }
-.brand small { display: block; font-family: var(--body); font-size: 12px; letter-spacing: .22em; color: var(--muted); margin-top: 6px; }
+.brand { font-family: var(--head); font-weight: 800; font-size: 40px; letter-spacing: -.02em;  line-height: 1; }
+.brand span { color: var(--blue); font-family: var(--display); font-weight: 400; font-size: 1.15em; letter-spacing: 0; }
+.brand small { display: block; font-family: var(--body); font-weight: 500; font-size: 12px; letter-spacing: .22em; color: var(--muted); margin-top: 6px; }
 .actions { display: flex; gap: 10px; flex-wrap: wrap; }
 .btn { border: 1px solid var(--line); background: var(--panel); padding: 11px 18px; border-radius: 10px; font-size: 13px; letter-spacing: .06em; text-transform: uppercase; font-weight: 500; transition: .2s; display: inline-flex; align-items: center; gap: 8px; }
 .btn:hover { border-color: #c7cfdb; background: var(--panel-2); }
@@ -67,7 +71,7 @@ button { cursor: pointer; }
 .stats { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; margin-bottom: 22px; }
 .stat { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); padding: 16px 18px; box-shadow: var(--shadow); }
 .stat .k { font-size: 11px; letter-spacing: .18em; text-transform: uppercase; color: var(--muted); }
-.stat .v { font-family: var(--head); font-size: 46px; line-height: 1.1; margin-top: 6px; letter-spacing: 0; }
+.stat .v { font-family: var(--serif); font-size: 46px; line-height: 1.1; margin-top: 6px; letter-spacing: 0; }
 .stat .v.tp { color: var(--tp); } .stat .v.sl { color: var(--sl); } .stat .v.gold { color: var(--accent); }
 
 /* Trade grid */
@@ -92,14 +96,14 @@ button { cursor: pointer; }
 .bias-mini .Neutral { background: #eef1f5; color: var(--muted); }
 
 .empty { text-align: center; padding: 90px 20px; background: var(--panel); border: 1px dashed #b9cde3; border-radius: var(--r); color: var(--muted); }
-.empty h3 { font-family: var(--head); font-size: 38px; color: var(--text); letter-spacing: -.01em;  margin-bottom: 8px; }
+.empty h3 { font-family: var(--serif); font-size: 38px; color: var(--text); letter-spacing: -.01em;  margin-bottom: 8px; }
 
 /* Modal */
 .modal { position: fixed; inset: 0; background: rgba(15,23,42,.45); backdrop-filter: blur(4px); display: none; align-items: flex-start; justify-content: center; padding: 30px 16px; overflow-y: auto; z-index: 20; }
 .modal.open { display: flex; }
 .sheet { width: min(880px, 100%); background: var(--panel); border: 1px solid var(--line); border-radius: 18px; padding: 28px; box-shadow: 0 24px 60px rgba(15,23,42,.18); position: relative; animation: up .3s ease; }
 @keyframes up { from { opacity: 0; transform: translateY(20px); } }
-.sheet h2 { font-family: var(--head); font-size: 40px; letter-spacing: -.01em;  margin-bottom: 20px; }
+.sheet h2 { font-family: var(--serif); font-size: 40px; letter-spacing: -.01em;  margin-bottom: 20px; }
 .x { position: absolute; top: 18px; right: 18px; width: 36px; height: 36px; border-radius: 50%; border: 1px solid var(--line); background: var(--panel-2); font-size: 18px; }
 
 /* Form */
@@ -191,7 +195,7 @@ button { cursor: pointer; }
 
 .page-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; flex-wrap: wrap; margin-bottom: 16px; }
 .page-kicker { font-size: 11px; letter-spacing: .2em; text-transform: uppercase; color: var(--accent); }
-.page-title { font-family: var(--head); font-weight: 400; font-size: 64px; letter-spacing: -.01em;  line-height: 1; margin-top: 4px; }
+.page-title { font-family: var(--head); font-weight: 800; font-size: 52px; letter-spacing: -.02em;  line-height: 1; margin-top: 4px; }
 .sheet.small { width: min(460px, 100%); }
 .hidden { display: none !important; }
 
@@ -201,3 +205,16 @@ button { cursor: pointer; }
   .pages { flex-direction: row; overflow-x: auto; max-height: none; }
   .page { min-width: 210px; }
 }
+
+/* ---------- login ---------- */
+.booting .gate, .booting .wrap { visibility: hidden; }
+.gate { min-height: 100vh; display: grid; place-items: center; padding: 24px; }
+.signed-in .gate, body:not(.signed-in) .wrap { display: none; }
+.gate__box { max-width: 460px; text-align: center; background: var(--panel); border: 1px solid var(--line); border-radius: 18px; padding: 44px 34px; }
+.gate__box .brand { display: inline-block; }
+.gate__box p { color: var(--muted); line-height: 1.6; margin: 22px 0 28px; }
+.gate__btn { display: inline-flex; align-items: center; gap: 10px; padding: 14px 24px; font-size: 15px; }
+.gate__btn svg { background: #fff; border-radius: 50%; padding: 2px; }
+.btn.user { display: inline-flex; align-items: center; gap: 8px; }
+.btn.user img { width: 22px; height: 22px; border-radius: 50%; object-fit: cover; }
+.btn:disabled { opacity: .6; cursor: progress; }
