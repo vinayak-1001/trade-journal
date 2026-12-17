@@ -65,7 +65,7 @@ export async function downloadWord({ folders, trades, getShots, who, h, onProgre
         ['Entry', [txt(t.entry || '—')]],
         ['Risk Reward', [txt(`Minimum - ${t.rrMin || '—'}   &   Maximum - ${t.rrMax || '—'}`)]],
         ['Fib Level', [txt(t.fib || '—')]],
-        ['Bias', h.TF.flatMap((k, j) => [txt(`${j ? '   ·   ' : ''}${k} `, { bold: true }), txt(t.bias?.[k] || '—')])],
+        ['Bias', h.TF.flatMap((k, j) => [txt(`${j ? '   ·   ' : ''}${k} `, { bold: true }), txt(['Bullish', 'Bearish'].includes(t.bias?.[k]) ? t.bias[k] : '—')])],
       ];
       body.push(new Table({
         width: { size: 100, type: WidthType.PERCENTAGE }, borders: noBorders,

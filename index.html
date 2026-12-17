@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Trade Journal | Backtest &amp; Journal</title>
-<link rel="stylesheet" href="style.css?v=10">
+<link rel="stylesheet" href="style.css?v=12">
 </head>
 <body class="booting">
 <!-- Login screen (shown until the user signs in with Google) -->
@@ -28,7 +28,10 @@
       <button class="btn" id="exportBtn" title="Download a backup file of all trades">⤓ Backup</button>
       <button class="btn" id="importBtn" title="Bring trades back from a backup file">⤒ Restore</button>
       <input type="file" id="importFile" accept="application/json" hidden>
-      <button class="btn user" id="logoutBtn" title="Logout"><img id="userPic" alt="" referrerpolicy="no-referrer"><span id="userName"></span> · Logout</button>
+      <div class="usermenu" id="usermenu">
+        <button class="btn user" id="userBtn" aria-haspopup="true" aria-expanded="false"><img id="userPic" alt="" referrerpolicy="no-referrer"><span id="userName"></span><span class="usermenu__caret">▾</span></button>
+        <div class="usermenu__list" role="menu"><button type="button" role="menuitem" id="logoutBtn"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg>Logout</button></div>
+      </div>
     </div>
   </header>
 
@@ -108,7 +111,7 @@
   <div class="sheet">
     <button class="x" data-close>✕</button>
     <h2 id="formTitle">New Trade</h2>
-    <form class="form" id="form" autocomplete="off">
+    <form class="form" id="form" autocomplete="off" novalidate>
       <div class="f"><label>Trade No</label><input name="no" type="number" min="1" required></div>
       <div class="f"><label>Date</label><input name="date" type="date" required></div>
       <div class="f"><label>Day</label>
@@ -168,6 +171,6 @@
 <div class="lightbox" id="lightbox"><img alt=""></div>
 <div class="toast" id="toast"></div>
 
-<script type="module" src="app.js?v=8"></script>
+<script type="module" src="app.js?v=9"></script>
 </body>
 </html>

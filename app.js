@@ -1,8 +1,9 @@
 /* Trade Journal — month-wise pages. Data is saved online in the signed-in user's account (see cloud.js), screenshots included. */
 import { onUser, login, logout, store, getShots, putTrade, delTrade } from './cloud.js';
-import { downloadWord } from './word.js';
+import { downloadWord } from './word.js?v=2';
 const TF = ['1D', 'H4', 'H1', 'M15'];
-const BIAS = ['Bullish', 'Bearish', 'Neutral'];
+const BIAS = ['Bullish', 'Bearish'];
+const biasOf = (t, k) => BIAS.includes(t.bias?.[k]) ? t.bias[k] : '';   // old 'Neutral' values are not shown
 const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const $ = s => document.querySelector(s);
@@ -24,7 +25,7 @@ let editing = null, shots = [];   // screenshots (data URLs) in the open form
 const shotCount = t => (t?.shotIds || []).length;
 let me = null;   // signed-in user
 
-const toast = msg => { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('show'), 2200); };
+const toast = (msg, ms = 2200) => { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('show'), ms); };
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const fmtDate = d => d ? d.split('-').reverse().join('-') : '';
 const fmtTime = t => { if (!t) return ''; let [h, m] = t.split(':').map(Number); const ap = h >= 12 ? 'PM' : 'AM'; h = h % 12 || 12; return `${h}.${String(m).padStart(2, '0')} ${ap}`; };
@@ -94,7 +95,7 @@ function render() {
         <div class="card__reason">${esc(t.reason) || '<i style="opacity:.5">No reason added</i>'}</div>
         <div class="card__row">
           <div class="tags">${t.session ? `<span class="tag">${esc(t.session)}</span>` : ''}${t.rrMax ? `<span class="tag">RR ${esc(t.rrMax)}</span>` : ''}</div>
-          <div class="bias-mini">${TF.map(k => t.bias?.[k] ? `<span class="${t.bias[k]}" title="${k} ${t.bias[k]}">${k}</span>` : '').join('')}</div>
+          <div class="bias-mini">${TF.map(k => biasOf(t, k) ? `<span class="${biasOf(t, k)}" title="${k} ${biasOf(t, k)}">${k}</span>` : '').join('')}</div>
         </div>
       </div>
     </article>`).join('') : `
@@ -205,7 +206,8 @@ async function openForm(t) {
   setFib(t?.fib || '');
   setSeg('session', t?.session || '');
   setSeg('result', t?.result || '');
-  TF.forEach(k => setSeg('bias-' + k, t?.bias?.[k] || ''));
+  TF.forEach(k => setSeg('bias-' + k, t ? biasOf(t, k) : ''));
+  $$('#form .missing').forEach(el => el.classList.remove('missing'));
   f.day.value = t?.day || '';   // empty for a new trade; filled when a date is picked, typed, or chosen from the arrow
   $('#daypick').classList.toggle('open', false);
   shots = loaded;
@@ -237,8 +239,42 @@ $('#dayList').addEventListener('click', e => {
 });
 document.addEventListener('click', e => { if (!e.target.closest('#daypick')) $('#daypick').classList.toggle('open', false); });
 
+// ---------- nothing may be left empty ----------
+function missingFields() {
+  const f = $('#form'), miss = [];
+  const need = (ok, label, el) => { if (!ok) miss.push({ label, el }); };
+  const box = name => f[name].closest('.f'), seg = k => $(`.seg[data-k="${k}"]`).closest('.f, .bias-row');
+  need(+f.no.value >= 1, 'Trade No', box('no'));
+  need(f.date.value, 'Date', box('date'));
+  need(f.day.value.trim(), 'Day', box('day'));
+  need(f.time.value, 'Time', box('time'));
+  need(getSeg('session'), 'Session', seg('session'));
+  need(f.reason.value.trim(), 'Reason', box('reason'));
+  need(getSeg('result'), 'Result', seg('result'));
+  need(f.entry.value.trim(), 'Entry', box('entry'));
+  need(f.rrMin.value.trim(), 'Risk Reward Minimum', box('rrMin'));
+  need(f.rrMax.value.trim(), 'Risk Reward Maximum', box('rrMax'));
+  need(getFib(), getSeg('fib') === 'Other' ? 'Fib Level (type it)' : 'Fib Level', seg('fib'));
+  TF.forEach(k => need(getSeg('bias-' + k), 'Bias ' + k, seg('bias-' + k)));
+  return miss;
+}
+function markMissing(miss = missingFields()) {
+  $$('#form .missing').forEach(el => el.classList.remove('missing'));
+  miss.forEach(m => m.el.classList.add('missing'));
+  return miss;
+}
+// once a save was tried, red marks clear as soon as each thing is filled
+const recheck = () => { if ($('#form .missing')) markMissing(); };
+['input', 'change', 'click'].forEach(ev => $('#form').addEventListener(ev, () => setTimeout(recheck)));
+
 $('#form').addEventListener('submit', async e => {
   e.preventDefault();
+  const miss = markMissing();
+  if (miss.length) {
+    miss[0].el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    toast('Fill these first: ' + miss.map(m => m.label).join(', '), 5000);
+    return;
+  }
   const f = e.target, fo = editing ? folders.find(x => x.id === editing.folder) : folder();
   const t = {
     id: editing?.id || uid(),
@@ -322,7 +358,7 @@ async function openView(t) {
       <dt>Entry</dt><dd>${esc(t.entry) || '—'}</dd>
       <dt>Risk Reward</dt><dd>Minimum - ${esc(t.rrMin) || '—'} &nbsp;&amp;&nbsp; Maximum - ${esc(t.rrMax) || '—'}</dd>
       <dt>Fib Level</dt><dd>${esc(t.fib) || '—'}</dd>
-      <dt>Bias</dt><dd><div class="bias-list">${TF.map(k => `<span>${k}</span><span class="${t.bias?.[k] || ''}">${t.bias?.[k] || '—'}</span>`).join('')}</div></dd>
+      <dt>Bias</dt><dd><div class="bias-list">${TF.map(k => `<span>${k}</span><span class="${biasOf(t, k)}">${biasOf(t, k) || '—'}</span>`).join('')}</div></dd>
     </dl>
     <div class="foot">
       <button class="btn btn--danger" id="delBtn">Delete</button>
@@ -421,4 +457,12 @@ onUser(async u => {
   try { await load(); } catch (e) { console.error(e); toast('Could not load your data. Check your internet and refresh the page.'); }
 });
 $('#loginBtn').onclick = () => login().catch(e => { console.error(e); toast('Login failed (' + (e.code || e.message) + ')'); });
-$('#logoutBtn').onclick = () => { if (confirm('Log out?')) logout(); };
+const userMenu = open => {
+  // on phones the name button can sit at the left edge: then the menu opens from its left side so it stays on screen
+  if (open) $('#usermenu').classList.toggle('to-left', $('#userBtn').getBoundingClientRect().right < 190);
+  $('#usermenu').classList.toggle('open', open); $('#userBtn').setAttribute('aria-expanded', open);
+};
+$('#userBtn').onclick = () => userMenu(!$('#usermenu').classList.contains('open'));
+$('#logoutBtn').onclick = () => { userMenu(false); logout(); };
+document.addEventListener('click', e => { if (!e.target.closest('#usermenu')) userMenu(false); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') userMenu(false); });
