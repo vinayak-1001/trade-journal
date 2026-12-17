@@ -4,3 +4,4 @@ BodoniModa-Display.woff: Bodoni Moda — Copyright 2020 The Bodoni Moda Project 
 DMSerifDisplay-Regular.woff: DM Serif Display — Copyright 2014 - 2017 Adobe Systems Incorporated (http://www.adobe.com/), with Reserved Font Name 'Source'. Copyright 2019 Google LLC.
 JetBrainsMono-Variable.ttf: JetBrains Mono — Copyright 2020 The JetBrains Mono Project Authors (https://github.com/JetBrains/JetBrainsMono)
 Montserrat-300-800.woff: Montserrat Thin — Copyright 2011 The Montserrat Project Authors (https://github.com/JulietaUla/Montserrat)
+Urbanist-300-800.woff: Urbanist — Copyright 2021 The Urbanist Project Authors (https://github.com/coreyhu/Urbanist)
