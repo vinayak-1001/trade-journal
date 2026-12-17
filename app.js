@@ -15,6 +15,9 @@ const uid = () => crypto.randomUUID ? crypto.randomUUID() : String(Date.now() + 
 // ---------- state ----------
 let trades = [], folders = [];
 let mode = localStorage.getItem('tj-mode') || 'Backtest';
+// Backtest = dark, Journal = light. Set before first paint; transitions switch on two frames later.
+document.documentElement.classList.toggle('light', mode === 'Journal');
+requestAnimationFrame(() => requestAnimationFrame(() => document.documentElement.classList.remove('no-anim')));
 let current = localStorage.getItem('tj-folder');   // selected month page id
 let filter = 'All';
 let editing = null, shots = [];   // screenshots (data URLs) in the open form
@@ -45,6 +48,7 @@ async function load() {
 // ---------- render ----------
 function render() {
   $$('.tab').forEach(b => b.classList.toggle('on', b.dataset.mode === mode));
+  document.documentElement.classList.toggle('light', mode === 'Journal');
   $('#cntBacktest').textContent = folders.filter(f => f.mode === 'Backtest').length;
   $('#cntJournal').textContent = folders.filter(f => f.mode === 'Journal').length;
 
@@ -345,7 +349,12 @@ document.addEventListener('keydown', e => {
 // ---------- misc controls ----------
 $('#addBtn').onclick = () => openForm();
 $('#grid').addEventListener('click', e => { const c = e.target.closest('.card'); if (c) openView(trades.find(t => t.id === c.dataset.id)); });
-$('#tabs').addEventListener('click', e => { const b = e.target.closest('.tab'); if (!b) return; mode = b.dataset.mode; localStorage.setItem('tj-mode', mode); render(); });
+$('#tabs').addEventListener('click', e => {
+  const b = e.target.closest('.tab'); if (!b || b.dataset.mode === mode) return;
+  // liquid knob: stretches while it slides, then settles
+  $('.tabs__knob').animate([{ scale: '1 1' }, { scale: '1.28 .84', offset: .45 }, { scale: '.96 1.04', offset: .8 }, { scale: '1 1' }], { duration: 750, easing: 'ease-in-out' });
+  mode = b.dataset.mode; localStorage.setItem('tj-mode', mode); render();
+});
 $('#filters').addEventListener('click', e => {
   const b = e.target.closest('.chip'); if (!b) return;
   filter = b.dataset.r; $$('.chip').forEach(c => c.classList.toggle('on', c === b)); render();

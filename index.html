@@ -1,10 +1,10 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" class="no-anim">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Trade Journal | Backtest &amp; Journal</title>
-<link rel="stylesheet" href="style.css?v=8">
+<link rel="stylesheet" href="style.css?v=10">
 </head>
 <body class="booting">
 <!-- Login screen (shown until the user signs in with Google) -->
@@ -36,6 +36,7 @@
     <!-- Month pages, one below another -->
     <aside class="side">
       <div class="tabs" id="tabs">
+        <span class="tabs__knob" aria-hidden="true"></span>
         <button class="tab on" data-mode="Backtest">Backtest <b id="cntBacktest">0</b></button>
         <button class="tab" data-mode="Journal">Journal <b id="cntJournal">0</b></button>
       </div>
@@ -167,6 +168,6 @@
 <div class="lightbox" id="lightbox"><img alt=""></div>
 <div class="toast" id="toast"></div>
 
-<script type="module" src="app.js?v=7"></script>
+<script type="module" src="app.js?v=8"></script>
 </body>
 </html>
