@@ -1,5 +1,6 @@
-/* Download all months as one Word (.docx) file. For each trade: a full-width 2-column details table
-   (Trade No, Date, Day, Time, Session, Reason, Result, Entry, Risk Reward, Fib Level, Bias), then every screenshot at full width.
+/* Download all months as one Word (.docx) file, months oldest first and trades by Trade No. For each trade: a full-width
+   details table (Trade No and Date side by side on top, then Day, Time, Session, Reason, Result, Entry, Risk Reward,
+   Fib Level and Bias one per row), then every screenshot at full width.
    The docx library is loaded only when the button is pressed.
 
    Backup (backup: true): the same Word file, plus every trade's data kept inside it as a Word "custom XML" part
@@ -30,16 +31,19 @@ export async function downloadWord({ folders, trades, getShots, who, h, onProgre
   // A4 page with 1000-twip margins = 9906 twips of text width. Every width is written out in twips (and the
   // table is "fixed"), so Word, Pages and Preview all draw the same full-width 2-column table.
   const PAGE_W = 11906, PAGE_H = 16838, MARGIN = 1000, TEXT_W = PAGE_W - 2 * MARGIN, LABEL_W = 2600, VALUE_W = TEXT_W - LABEL_W;
+  const NO_W = 1700, DATE_LABEL_W = 1500, DATE_W = VALUE_W - NO_W - DATE_LABEL_W;   // top row: Trade No | 1 | Date | 10-12-2026
   const PIC_W = Math.floor(TEXT_W / 1440 * 96), PIC_MAX_H = 880;   // pictures in pixels (96 per inch): full text width
-  const cell = (children, w, fill) => new TableCell({ children, width: { size: w, type: WidthType.DXA }, margins: { top: 80, bottom: 80, left: 140, right: 140 },
-    ...(fill ? { shading: { type: ShadingType.CLEAR, color: 'auto', fill } } : {}) });
-  const details = rows => new Table({
-    width: { size: TEXT_W, type: WidthType.DXA }, columnWidths: [LABEL_W, VALUE_W], layout: TableLayoutType.FIXED,
+  const cell = (children, w, fill, span) => new TableCell({ children, width: { size: w, type: WidthType.DXA }, margins: { top: 80, bottom: 80, left: 140, right: 140 },
+    ...(span ? { columnSpan: span } : {}), ...(fill ? { shading: { type: ShadingType.CLEAR, color: 'auto', fill } } : {}) });
+  const labelCell = (k, w) => cell([new Paragraph({ children: [txt(k, { bold: true, color: MUTED })] })], w, 'F2F5F7');
+  // top row holds two label/value pairs side by side; every other row is label | value (the value spans the last 3 columns)
+  const details = (top, rows) => new Table({
+    width: { size: TEXT_W, type: WidthType.DXA }, columnWidths: [LABEL_W, NO_W, DATE_LABEL_W, DATE_W], layout: TableLayoutType.FIXED,
     borders: { top: line, bottom: line, left: line, right: line, insideHorizontal: line, insideVertical: line },
-    rows: rows.map(([k, runs]) => new TableRow({ children: [
-      cell([new Paragraph({ children: [txt(k, { bold: true, color: MUTED })] })], LABEL_W, 'F2F5F7'),
-      cell([new Paragraph({ children: runs })], VALUE_W),
-    ] })),
+    rows: [
+      new TableRow({ children: top.flatMap(([k, runs, lw, vw]) => [labelCell(k, lw), cell([new Paragraph({ children: runs })], vw)]) }),
+      ...rows.map(([k, runs]) => new TableRow({ children: [labelCell(k, LABEL_W), cell([new Paragraph({ children: runs })], VALUE_W, null, 3)] })),
+    ],
   });
 
   const body = [
@@ -56,8 +60,8 @@ export async function downloadWord({ folders, trades, getShots, who, h, onProgre
   let done = 0;
 
   for (const [mi, f] of months.entries()) {
-    const ts = trades.filter(t => t.folder === f.id)
-      .sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time) || a.no - b.no);
+    const ts = trades.filter(t => t.folder === f.id)   // Trade No 1, 2, 3 … (date and time only break a tie)
+      .sort((a, b) => (+a.no || Infinity) - (+b.no || Infinity) || (a.date + a.time).localeCompare(b.date + b.time));
     const tp = ts.filter(t => t.result === 'TP').length, sl = ts.filter(t => t.result === 'SL').length;
     body.push(
       new Paragraph({ heading: HeadingLevel.HEADING_1, pageBreakBefore: mi > 0, children: [txt(`${f.mode === 'Journal' ? 'Journal (Live)' : 'Backtest'} · ${h.monthName(f.month)}`)] }),
@@ -71,10 +75,11 @@ export async function downloadWord({ folders, trades, getShots, who, h, onProgre
     for (const [i, t] of ts.entries()) {
       onProgress?.(++done, total);
       body.push(new Paragraph({ heading: HeadingLevel.HEADING_2, pageBreakBefore: i > 0, children: [txt(`Trade no- ${t.no}`)] }));
-      // details first: one field per row, label on the left, value on the right
+      // details first: Trade No and Date side by side, then one field per row, label on the left, value on the right
       body.push(details([
-        ['Trade No', [txt(t.no ?? '—', { bold: true })]],
-        ['Date', [txt(h.fmtDate(t.date) || '—')]],
+        ['Trade No', [txt(t.no ?? '—', { bold: true })], LABEL_W, NO_W],
+        ['Date', [txt(h.fmtDate(t.date) || '—')], DATE_LABEL_W, DATE_W],
+      ], [
         ['Day', [txt(t.day || '—')]],
         ['Time', [txt(h.fmtTime(t.time) || '—')]],
         ['Session', [txt(t.session || '—')]],
@@ -83,7 +88,8 @@ export async function downloadWord({ folders, trades, getShots, who, h, onProgre
         ['Entry', lines(t.entry)],
         ['Risk Reward', [txt(`Minimum - ${t.rrMin || '—'}   &   Maximum - ${t.rrMax || '—'}`)]],
         ['Fib Level', [txt(t.fib || '—')]],
-        ['Bias', h.TF.flatMap((k, j) => [txt(`${k}  `, { bold: true, break: j ? 1 : 0 }), txt(['Bullish', 'Bearish'].includes(t.bias?.[k]) ? t.bias[k] : '—')])],
+        // all four timeframes on one line; a no-break space keeps each timeframe next to its value
+        ['Bias', h.TF.flatMap((k, j) => [txt(`${j ? '   ·   ' : ''}${k}\u00A0`, { bold: true }), txt(['Bullish', 'Bearish'].includes(t.bias?.[k]) ? t.bias[k] : '—')])],
       ]));
 
       // then the screenshots, each at full page width
