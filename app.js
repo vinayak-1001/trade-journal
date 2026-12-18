@@ -3,6 +3,14 @@ import { onUser, login, logout, store, getShots, putTrade, delTrade } from './cl
 import { downloadWord, readBackupWord } from './word.js?v=7';
 const TF = ['1D', 'H4', 'H1', 'M15'];
 const BIAS = ['Bullish', 'Bearish'];
+// line icons (lucide, 16px, 1.5 stroke) used in buttons the script writes
+const SVG = '<svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">';
+const ICON = {
+  download: SVG + '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/></svg>',
+  plus: SVG + '<path d="M5 12h14"/><path d="M12 5v14"/></svg>',
+  x: SVG + '<path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>',
+  images: SVG + '<rect width="16" height="16" x="6" y="2" rx="2"/><path d="M18 22H4a2 2 0 0 1-2-2V6"/><circle cx="12" cy="8" r="2"/><path d="m22 13-1.3-1.3a2.4 2.4 0 0 0-3.4 0L11 18"/></svg>',
+};
 const biasOf = (t, k) => BIAS.includes(t.bias?.[k]) ? t.bias[k] : '';   // old 'Neutral' values are not shown
 const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
@@ -87,7 +95,7 @@ function render() {
 
   $('#grid').innerHTML = shown.length ? shown.map(t => `
     <article class="card" data-id="${t.id}">
-      <div class="card__img" style="${t.thumb ? `background-image:url(${t.thumb})` : ''}">${shotCount(t) ? '' : 'NO SCREENSHOT'}<span class="card__no">#${esc(t.no)}</span>${shotCount(t) > 1 ? `<span class="card__count">▣ ${shotCount(t)}</span>` : ''}</div>
+      <div class="card__img" style="${t.thumb ? `background-image:url(${t.thumb})` : ''}">${shotCount(t) ? '' : 'No screenshot'}<span class="card__no">#${esc(t.no)}</span>${shotCount(t) > 1 ? `<span class="card__count">${ICON.images}${shotCount(t)}</span>` : ''}</div>
       <div class="card__body">
         <div class="card__row"><span class="card__date">${fmtDate(t.date)} · ${esc(t.day?.slice(0, 3))} · ${fmtTime(t.time)}</span><span class="pill ${esc(t.result)}">${esc(t.result || '—')}</span></div>
         <div class="card__reason">${esc(t.reason) || '<i style="opacity:.5">No reason added</i>'}</div>
@@ -175,8 +183,8 @@ $('#delFolderBtn').onclick = async () => {
 function renderShots() {
   $('#drop').classList.toggle('has', shots.length > 0);
   $('#drop').innerHTML = shots.length
-    ? `<div class="thumbs">${shots.map((u, i) => `<div class="thumb" data-i="${i}"><img src="${u}" alt="screenshot ${i + 1}"><span class="thumb__n">${i + 1}</span><button type="button" class="thumb__x" data-rm="${i}" title="Remove">✕</button></div>`).join('')}
-       <button type="button" class="thumb thumb--add" data-add>＋<small>Add more</small></button></div>`
+    ? `<div class="thumbs">${shots.map((u, i) => `<div class="thumb" data-i="${i}"><img src="${u}" alt="screenshot ${i + 1}"><span class="thumb__n">${i + 1}</span><button type="button" class="thumb__x" data-rm="${i}" title="Remove" aria-label="Remove">${ICON.x}</button></div>`).join('')}
+       <button type="button" class="thumb thumb--add" data-add>${ICON.plus}<small>Add more</small></button></div>`
     : `<div class="hint"><b>Click to choose screenshots</b> (you can pick many at once)<br>or drag &amp; drop them here, or paste with Cmd+V</div>`;
 }
 async function addFiles(files) {
@@ -341,7 +349,7 @@ document.addEventListener('paste', async e => {
 async function openView(t) {
   const srcs = await getShots(t);
   $('#detail').innerHTML = `
-    <button class="x" data-close>✕</button>
+    <button class="x" data-close aria-label="Close">${ICON.x}</button>
     <div class="meta">
       <span><b>Date</b>${fmtDate(t.date)}</span>
       <span><b>Day</b>${esc(t.day)}</span>
@@ -406,7 +414,7 @@ $('#exportBtn').onclick = async () => {
     });
     toast(`${folders.length} months, ${trades.length} trades backed up`);
   } catch (err) { console.error(err); toast('Could not make the backup. Please try again.'); }
-  finally { b.disabled = false; b.textContent = '⤓ Backup'; }
+  finally { b.disabled = false; b.innerHTML = ICON.download + 'Backup'; }
 };
 $('#importBtn').onclick = () => $('#importFile').click();
 $('#importFile').addEventListener('change', async e => {
@@ -444,7 +452,7 @@ $('#wordBtn').onclick = async () => {
     });
     toast('Word file downloaded');
   } catch (e) { console.error(e); toast('Could not make the Word file. Please try again.'); }
-  finally { b.disabled = false; b.textContent = '⤓ Word'; }
+  finally { b.disabled = false; b.innerHTML = ICON.download + 'Word'; }
 };
 
 // ---------- login ----------

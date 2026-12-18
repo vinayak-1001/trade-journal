@@ -395,3 +395,98 @@ body::before { content: ''; position: fixed; inset: 0; z-index: -1; pointer-even
   font-size: 14px; font-weight: 600; letter-spacing: .02em; color: var(--text); }
 .usermenu__list button:hover { background: var(--accent-soft); color: var(--sl); }
 .light .btn--gold:hover { background: #e8560f; border-color: #e8560f; }
+
+
+/* =====================================================================
+   Unslop polish pass (unslop by @heydamir, CC BY 4.0): quieter chrome,
+   one icon set, sentence-case labels, a 4px rhythm, fewer radii, calm motion.
+   The palette, the glass surfaces and the Backtest/Journal switch stay.
+   ===================================================================== */
+
+/* color: no gradient text, no colour washes behind the page (only a tone shift inside one neutral) */
+body { background-image: linear-gradient(160deg, #101820 0%, #101820 45%, #1d2e3e 100%); }
+body::before { background: linear-gradient(160deg, #f0f5f7 0%, #e4ebef 55%, #d3dee5 100%); }
+.brand span { background: none; -webkit-background-clip: border-box; background-clip: border-box; color: var(--muted); }
+/* the filter is a filter, not the main selection: neutral when on */
+.chip.on { color: var(--text); border-color: var(--line-2); background-color: var(--panel-2); }
+
+/* icons: one line set, one size */
+.i { width: 16px; height: 16px; flex: none; display: block; }
+.x { display: grid; place-items: center; }
+.usermenu__caret { display: inline-grid; opacity: .7; }
+.card__count { display: inline-flex; align-items: center; gap: 4px; }
+.card__count .i { width: 12px; height: 12px; }
+.thumb__x { display: grid; place-items: center; }
+.thumb__x .i { width: 14px; height: 14px; }
+.thumb--add .i { width: 20px; height: 20px; }
+.seg button.on::before { content: ''; display: inline-block; width: 14px; height: 14px; margin: 0 6px -2px 0; background: currentColor;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E") center / contain no-repeat;
+          mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E") center / contain no-repeat; }
+
+/* type: sentence case at normal tracking, no negative tracking on small text */
+.btn { text-transform: none; letter-spacing: 0; font-size: 14px; }
+.brand small { letter-spacing: .02em; font-size: 13px; margin-top: 8px; }
+.stat .k, .f label, .sec, .page-kicker, .thumb--add small { text-transform: none; letter-spacing: .01em; font-size: 12px; }
+.card__img { letter-spacing: 0; font-size: 13px; }
+.pill { letter-spacing: .02em; }
+.page__name { letter-spacing: 0; }
+
+/* spacing: steps of 4 */
+.top { padding: 24px 0; }
+.actions { gap: 8px; }
+.btn { padding: 8px 16px; gap: 8px; min-height: 40px; }
+.bar { margin-bottom: 16px; }
+.chip { padding: 6px 12px; }
+.stats { margin-bottom: 24px; }
+.stat { padding: 16px 20px; }
+.stat .v { margin-top: 8px; }
+.card__no, .card__count { top: 8px; padding: 4px 8px; }
+.card__no { left: 8px; } .card__count { right: 8px; }
+.card__body { padding: 16px; gap: 12px; }
+.card__row { gap: 12px; }
+.pill { padding: 4px 8px; }
+.tag { padding: 4px 8px; }
+.tags { gap: 8px; }
+.side .tab { padding: 8px; }
+.page { padding: 12px 16px; }
+.modal { padding: 32px 16px; }
+.form { gap: 16px; }
+.f { gap: 8px; }
+.f input, .f select, .f textarea { padding: 10px 12px; }
+.seg { gap: 8px; }
+.seg button { padding: 8px; min-height: 40px; }
+.sec { margin-top: 8px; padding-top: 16px; }
+.bias-row { gap: 12px; }
+.thumbs { gap: 12px; }
+.form-foot { margin-top: 8px; gap: 12px; }
+.detail .meta { gap: 8px 24px; margin: 4px 0 20px; }
+.detail dl { gap: 16px 20px; margin-top: 24px; }
+.detail .foot { gap: 12px; margin-top: 24px; padding-top: 20px; }
+.daypick__list button { padding: 8px 12px; border-radius: 8px; }
+
+/* details: radius by size (controls 10, cards 14, sheets 16) and nested radii that add up */
+.btn, .chip, .seg button, .f input, .f select, .f textarea, .daypick__list { border-radius: 10px; }
+.sheet, .gate__box { border-radius: 16px; }
+.page, .pages .none, .drop { border-radius: var(--r); }
+.tabs { border-radius: 14px; }
+.tabs__knob { border-radius: 10px; }
+.usermenu__list { border-radius: 14px; }
+.usermenu__list button { border-radius: 10px; }
+
+/* motion: name what moves, no lift on hover, one ease-out curve without overshoot */
+.btn { transition: background-color .2s ease, border-color .2s ease, color .2s ease; }
+.toast { transition: opacity .3s ease, transform .3s ease; }
+.card { transition: border-color .2s ease, box-shadow .2s ease; }
+.card:hover { transform: none; }
+.tabs::before { transition: clip-path .7s cubic-bezier(.2,.8,.2,1), opacity .6s ease; }
+.tabs__knob { transition: transform .7s cubic-bezier(.2,.8,.2,1), background .7s, border-color .7s, box-shadow .7s; }
+.usermenu__list { transform: translateY(-4px); transition: opacity .2s ease, transform .2s cubic-bezier(.2,.8,.2,1), visibility .2s; }
+
+/* phones: the month name fits one line; month folders keep their name on one line */
+@media (max-width: 600px) {
+  .brand { font-size: 32px; }
+  .page-title { font-size: 36px; }
+  .stat .v { font-size: 36px; }
+  .actions .btn { padding: 8px 12px; }
+  .page { min-width: 228px; }
+}
