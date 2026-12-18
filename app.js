@@ -1,6 +1,6 @@
 /* Trade Journal — month-wise pages. Data is saved online in the signed-in user's account (see cloud.js), screenshots included. */
 import { onUser, login, logout, store, getShots, putTrade, delTrade } from './cloud.js';
-import { downloadWord } from './word.js?v=2';
+import { downloadWord } from './word.js?v=3';
 const TF = ['1D', 'H4', 'H1', 'M15'];
 const BIAS = ['Bullish', 'Bearish'];
 const biasOf = (t, k) => BIAS.includes(t.bias?.[k]) ? t.bias[k] : '';   // old 'Neutral' values are not shown

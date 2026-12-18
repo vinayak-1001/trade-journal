@@ -31,12 +31,11 @@ export async function downloadWord({ folders, trades, getShots, who, h, onProgre
     const ts = trades.filter(t => t.folder === f.id)
       .sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time) || a.no - b.no);
     const tp = ts.filter(t => t.result === 'TP').length, sl = ts.filter(t => t.result === 'SL').length;
-    const rrs = ts.filter(t => t.result === 'TP').map(t => h.rrNum(t.rrMax)).filter(n => !isNaN(n));
     body.push(
       new Paragraph({ heading: HeadingLevel.HEADING_1, pageBreakBefore: mi > 0, children: [txt(`${f.mode === 'Journal' ? 'Journal (Live)' : 'Backtest'} · ${h.monthName(f.month)}`)] }),
       new Paragraph({ spacing: { after: 200 }, children: [
         txt(`Total Trades ${ts.length}   ·   `), txt(`TP ${tp}`, { color: TP, bold: true }), txt('   ·   '), txt(`SL ${sl}`, { color: SL, bold: true }),
-        txt(`   ·   Win Rate ${tp + sl ? Math.round(tp / (tp + sl) * 100) : 0}%   ·   Avg Max RR ${rrs.length ? '1:' + (rrs.reduce((a, b) => a + b, 0) / rrs.length).toFixed(1) : '—'}`),
+        txt(`   ·   Win Rate ${tp + sl ? Math.round(tp / (tp + sl) * 100) : 0}%`),
       ] }),
     );
     if (!ts.length) body.push(new Paragraph({ children: [txt('No trades in this month.', { italics: true, color: MUTED })] }));
