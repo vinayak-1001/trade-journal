@@ -1,5 +1,5 @@
 /* Download all months as one Word (.docx) file, months oldest first and trades by Trade No. For each trade: a full-width
-   details table (Trade No and Date side by side on top, then Day, Time, Session, Reason, Result, Entry, Risk Reward,
+   details table (Trade No, Date and Day side by side on top, then Time, Session, Reason, Result, Entry, Risk Reward,
    Fib Level and Bias one per row), then every screenshot at full width.
    The docx library is loaded only when the button is pressed.
 
@@ -31,18 +31,19 @@ export async function downloadWord({ folders, trades, getShots, who, h, onProgre
   // A4 page with 1000-twip margins = 9906 twips of text width. Every width is written out in twips (and the
   // table is "fixed"), so Word, Pages and Preview all draw the same full-width 2-column table.
   const PAGE_W = 11906, PAGE_H = 16838, MARGIN = 1000, TEXT_W = PAGE_W - 2 * MARGIN, LABEL_W = 2600, VALUE_W = TEXT_W - LABEL_W;
-  const NO_W = 1700, DATE_LABEL_W = 1500, DATE_W = VALUE_W - NO_W - DATE_LABEL_W;   // top row: Trade No | 1 | Date | 10-12-2026
+  // top row: Trade No | 1 | Date | 10-12-2026 | Day | Wednesday (all widths add up to VALUE_W after the first label)
+  const NO_W = 1000, DATE_LABEL_W = 1100, DATE_W = 1700, DAY_LABEL_W = 1000, DAY_W = VALUE_W - NO_W - DATE_LABEL_W - DATE_W - DAY_LABEL_W;
   const PIC_W = Math.floor(TEXT_W / 1440 * 96), PIC_MAX_H = 880;   // pictures in pixels (96 per inch): full text width
   const cell = (children, w, fill, span) => new TableCell({ children, width: { size: w, type: WidthType.DXA }, margins: { top: 80, bottom: 80, left: 140, right: 140 },
     ...(span ? { columnSpan: span } : {}), ...(fill ? { shading: { type: ShadingType.CLEAR, color: 'auto', fill } } : {}) });
   const labelCell = (k, w) => cell([new Paragraph({ children: [txt(k, { bold: true, color: MUTED })] })], w, 'F2F5F7');
-  // top row holds two label/value pairs side by side; every other row is label | value (the value spans the last 3 columns)
+  // top row holds three label/value pairs side by side; every other row is label | value (the value spans the last 5 columns)
   const details = (top, rows) => new Table({
-    width: { size: TEXT_W, type: WidthType.DXA }, columnWidths: [LABEL_W, NO_W, DATE_LABEL_W, DATE_W], layout: TableLayoutType.FIXED,
+    width: { size: TEXT_W, type: WidthType.DXA }, columnWidths: [LABEL_W, NO_W, DATE_LABEL_W, DATE_W, DAY_LABEL_W, DAY_W], layout: TableLayoutType.FIXED,
     borders: { top: line, bottom: line, left: line, right: line, insideHorizontal: line, insideVertical: line },
     rows: [
       new TableRow({ children: top.flatMap(([k, runs, lw, vw]) => [labelCell(k, lw), cell([new Paragraph({ children: runs })], vw)]) }),
-      ...rows.map(([k, runs]) => new TableRow({ children: [labelCell(k, LABEL_W), cell([new Paragraph({ children: runs })], VALUE_W, null, 3)] })),
+      ...rows.map(([k, runs]) => new TableRow({ children: [labelCell(k, LABEL_W), cell([new Paragraph({ children: runs })], VALUE_W, null, 5)] })),
     ],
   });
 
@@ -75,12 +76,12 @@ export async function downloadWord({ folders, trades, getShots, who, h, onProgre
     for (const [i, t] of ts.entries()) {
       onProgress?.(++done, total);
       body.push(new Paragraph({ heading: HeadingLevel.HEADING_2, pageBreakBefore: i > 0, children: [txt(`Trade no- ${t.no}`)] }));
-      // details first: Trade No and Date side by side, then one field per row, label on the left, value on the right
+      // details first: Trade No, Date and Day side by side, then one field per row, label on the left, value on the right
       body.push(details([
         ['Trade No', [txt(t.no ?? '—', { bold: true })], LABEL_W, NO_W],
         ['Date', [txt(h.fmtDate(t.date) || '—')], DATE_LABEL_W, DATE_W],
+        ['Day', [txt(t.day || '—')], DAY_LABEL_W, DAY_W],
       ], [
-        ['Day', [txt(t.day || '—')]],
         ['Time', [txt(h.fmtTime(t.time) || '—')]],
         ['Session', [txt(t.session || '—')]],
         ['Reason', lines(t.reason)],
