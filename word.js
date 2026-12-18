@@ -1,5 +1,5 @@
-/* Download all months as one Word (.docx) file. Each trade is laid out like the trade detail view:
-   Date / Day / Session / Time, then every screenshot, then Reason, Result, Entry, Risk Reward, Fib Level and Bias.
+/* Download all months as one Word (.docx) file. For each trade: a full-width 2-column details table
+   (Trade No, Date, Day, Time, Session, Reason, Result, Entry, Risk Reward, Fib Level, Bias), then every screenshot at full width.
    The docx library is loaded only when the button is pressed.
 
    Backup (backup: true): the same Word file, plus every trade's data kept inside it as a Word "custom XML" part
@@ -21,14 +21,26 @@ const attr = (tag, name) => (tag.match(new RegExp(`\\b${name}="([^"]*)"`)) || []
 const blipIds = xml => [...xml.matchAll(/<a:blip\b[^>]*?r:embed="([^"]+)"/g)].map(m => m[1]);   // pictures, in document order
 
 export async function downloadWord({ folders, trades, getShots, who, h, onProgress, backup = false }) {
-  const { Document, Packer, Paragraph, TextRun, ImageRun, HeadingLevel, Table, TableRow, TableCell, WidthType, BorderStyle } = await import(DOCX);
-  const none = { style: BorderStyle.NONE, size: 0, color: 'FFFFFF' };
-  const noBorders = { top: none, bottom: none, left: none, right: none, insideHorizontal: none, insideVertical: none };
-  const line = { style: BorderStyle.SINGLE, size: 4, color: 'DDDDDD' };
+  const { Document, Packer, Paragraph, TextRun, ImageRun, HeadingLevel, Table, TableRow, TableCell, WidthType, BorderStyle, TableLayoutType, ShadingType } = await import(DOCX);
+  const line = { style: BorderStyle.SINGLE, size: 4, color: 'D5DCE2' };
   const txt = (text, o = {}) => new TextRun({ text: String(text ?? ''), ...o });
-  const label = s => txt(s, { bold: true, color: MUTED, size: 18 });
-  const cell = (children, w) => new TableCell({ children, width: { size: w, type: WidthType.PERCENTAGE }, margins: { top: 60, bottom: 60, left: 80, right: 80 } });
+  const lines = (s, o = {}) => String(s || '—').split(/\r?\n/).map((l, i) => new TextRun({ text: l, break: i ? 1 : 0, ...o }));   // keeps the user's line breaks
   const resultRun = r => txt(r || '—', { bold: true, color: r === 'TP' ? TP : r === 'SL' ? SL : undefined });
+
+  // A4 page with 1000-twip margins = 9906 twips of text width. Every width is written out in twips (and the
+  // table is "fixed"), so Word, Pages and Preview all draw the same full-width 2-column table.
+  const PAGE_W = 11906, PAGE_H = 16838, MARGIN = 1000, TEXT_W = PAGE_W - 2 * MARGIN, LABEL_W = 2600, VALUE_W = TEXT_W - LABEL_W;
+  const PIC_W = Math.floor(TEXT_W / 1440 * 96), PIC_MAX_H = 880;   // pictures in pixels (96 per inch): full text width
+  const cell = (children, w, fill) => new TableCell({ children, width: { size: w, type: WidthType.DXA }, margins: { top: 80, bottom: 80, left: 140, right: 140 },
+    ...(fill ? { shading: { type: ShadingType.CLEAR, color: 'auto', fill } } : {}) });
+  const details = rows => new Table({
+    width: { size: TEXT_W, type: WidthType.DXA }, columnWidths: [LABEL_W, VALUE_W], layout: TableLayoutType.FIXED,
+    borders: { top: line, bottom: line, left: line, right: line, insideHorizontal: line, insideVertical: line },
+    rows: rows.map(([k, runs]) => new TableRow({ children: [
+      cell([new Paragraph({ children: [txt(k, { bold: true, color: MUTED })] })], LABEL_W, 'F2F5F7'),
+      cell([new Paragraph({ children: runs })], VALUE_W),
+    ] })),
+  });
 
   const body = [
     new Paragraph({ heading: HeadingLevel.TITLE, children: [txt('Trade Journal')] }),
@@ -59,39 +71,31 @@ export async function downloadWord({ folders, trades, getShots, who, h, onProgre
     for (const [i, t] of ts.entries()) {
       onProgress?.(++done, total);
       body.push(new Paragraph({ heading: HeadingLevel.HEADING_2, pageBreakBefore: i > 0, children: [txt(`Trade no- ${t.no}`)] }));
-      body.push(new Table({
-        width: { size: 100, type: WidthType.PERCENTAGE },
-        borders: { top: line, bottom: line, left: line, right: line, insideHorizontal: none, insideVertical: line },
-        rows: [new TableRow({ children: [
-          ['Date', h.fmtDate(t.date)], ['Day', t.day], ['Session', t.session || '—'], ['Time', h.fmtTime(t.time) || '—'],
-        ].map(([k, v]) => cell([new Paragraph({ children: [label(k)] }), new Paragraph({ children: [txt(v || '—', { bold: true })] })], 25)) })],
-      }));
+      // details first: one field per row, label on the left, value on the right
+      body.push(details([
+        ['Trade No', [txt(t.no ?? '—', { bold: true })]],
+        ['Date', [txt(h.fmtDate(t.date) || '—')]],
+        ['Day', [txt(t.day || '—')]],
+        ['Time', [txt(h.fmtTime(t.time) || '—')]],
+        ['Session', [txt(t.session || '—')]],
+        ['Reason', lines(t.reason)],
+        ['Result', [resultRun(t.result)]],
+        ['Entry', lines(t.entry)],
+        ['Risk Reward', [txt(`Minimum - ${t.rrMin || '—'}   &   Maximum - ${t.rrMax || '—'}`)]],
+        ['Fib Level', [txt(t.fib || '—')]],
+        ['Bias', h.TF.flatMap((k, j) => [txt(`${k}  `, { bold: true, break: j ? 1 : 0 }), txt(['Bullish', 'Bearish'].includes(t.bias?.[k]) ? t.bias[k] : '—')])],
+      ]));
 
+      // then the screenshots, each at full page width
       const own = [];
       for (const src of await getShots(t)) {
         let [w, ht] = await imgSize(src);
         if (!w) { own.push({ src }); continue; }   // not shown as a picture, but still kept in a backup
-        const s = Math.min(600 / w, 760 / ht);
-        body.push(new Paragraph({ spacing: { before: 160 }, children: [new ImageRun({ type: IMG_TYPE[mimeOf(src)] || 'jpg', data: bytes(src), transformation: { width: Math.round(w * s), height: Math.round(ht * s) } })] }));
+        const s = Math.min(PIC_W / w, PIC_MAX_H / ht);   // full width; smaller only if a picture is very tall
+        body.push(new Paragraph({ spacing: { before: 200 }, children: [new ImageRun({ type: IMG_TYPE[mimeOf(src)] || 'jpg', data: bytes(src), transformation: { width: Math.round(w * s), height: Math.round(ht * s) } })] }));
         own.push({ i: imgs.length, type: mimeOf(src) }); imgs.push(src);
       }
       refs.set(t.id, own);
-
-      const rows = [
-        ['Reason', [txt(t.reason || '—')]],
-        ['Result', [resultRun(t.result)]],
-        ['Entry', [txt(t.entry || '—')]],
-        ['Risk Reward', [txt(`Minimum - ${t.rrMin || '—'}   &   Maximum - ${t.rrMax || '—'}`)]],
-        ['Fib Level', [txt(t.fib || '—')]],
-        ['Bias', h.TF.flatMap((k, j) => [txt(`${j ? '   ·   ' : ''}${k} `, { bold: true }), txt(['Bullish', 'Bearish'].includes(t.bias?.[k]) ? t.bias[k] : '—')])],
-      ];
-      body.push(new Table({
-        width: { size: 100, type: WidthType.PERCENTAGE }, borders: noBorders,
-        rows: rows.map(([k, runs]) => new TableRow({ children: [
-          cell([new Paragraph({ children: [txt(k, { bold: true, color: MUTED })] })], 22),
-          cell([new Paragraph({ children: runs })], 78),
-        ] })),
-      }));
     }
   }
 
@@ -105,7 +109,7 @@ export async function downloadWord({ folders, trades, getShots, who, h, onProgre
         { id: 'Heading2', name: 'Heading 2', run: { size: 28, bold: true }, paragraph: { spacing: { before: 120, after: 160 } } },
       ],
     },
-    sections: [{ properties: { page: { margin: { top: 1000, bottom: 1000, left: 1000, right: 1000 } } }, children: body }],
+    sections: [{ properties: { page: { size: { width: PAGE_W, height: PAGE_H }, margin: { top: MARGIN, bottom: MARGIN, left: MARGIN, right: MARGIN } } }, children: body }],
   });
   let blob = await Packer.toBlob(doc);
   if (backup) {
