@@ -1,6 +1,6 @@
 /* Trade Journal — month-wise pages. Data is saved online in the signed-in user's account (see cloud.js), screenshots included. */
 import { onUser, login, logout, store, getShots, putTrade, delTrade } from './cloud.js';
-import { downloadWord } from './word.js?v=3';
+import { downloadWord, readBackupWord } from './word.js?v=4';
 const TF = ['1D', 'H4', 'H1', 'M15'];
 const BIAS = ['Bullish', 'Bearish'];
 const biasOf = (t, k) => BIAS.includes(t.bias?.[k]) ? t.bias[k] : '';   // old 'Neutral' values are not shown
@@ -394,29 +394,34 @@ $('#filters').addEventListener('click', e => {
   filter = b.dataset.r; $$('.chip').forEach(c => c.classList.toggle('on', c === b)); render();
 });
 
+// Backup = a Word file with every trade and screenshot, and the data inside it so Restore can read it back
 $('#exportBtn').onclick = async () => {
-  toast('Preparing backup…');
-  const full = [];
-  for (const t of trades) { const { shotIds, thumb, ...rest } = t; full.push({ ...rest, shots: await getShots(t) }); }
-  const blob = new Blob([JSON.stringify({ app: 'trade-journal', v: 2, folders, trades: full }, null, 1)], { type: 'application/json' });
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob);
-  a.download = `trade-journal-backup-${new Date().toISOString().slice(0, 10)}.json`;
-  a.click(); URL.revokeObjectURL(a.href);
-  toast(`${folders.length} months, ${trades.length} trades backed up`);
+  if (!folders.length && !trades.length) { toast('No trades yet'); return; }
+  const b = $('#exportBtn'); b.disabled = true;
+  try {
+    await downloadWord({
+      folders, trades, getShots, who: me?.displayName || me?.email || '', backup: true,
+      h: { fmtDate, fmtTime, monthName, rrNum, TF },
+      onProgress: (i, n) => { b.textContent = `Backup ${i}/${n}…`; },
+    });
+    toast(`${folders.length} months, ${trades.length} trades backed up`);
+  } catch (err) { console.error(err); toast('Could not make the backup. Please try again.'); }
+  finally { b.disabled = false; b.textContent = '⤓ Backup'; }
 };
 $('#importBtn').onclick = () => $('#importFile').click();
 $('#importFile').addEventListener('change', async e => {
   const file = e.target.files[0]; e.target.value = '';
   if (!file) return;
   try {
-    const data = JSON.parse(await file.text());
+    const head = new Uint8Array(await file.slice(0, 2).arrayBuffer());
+    // a backup Word file (.docx is a zip: starts with "PK"), or an older .json backup
+    const data = head[0] === 0x50 && head[1] === 0x4b ? await readBackupWord(file) : JSON.parse(await file.text());
     const tl = Array.isArray(data) ? data : data.trades;
     if (!Array.isArray(tl)) throw new Error('bad file');
     for (const f of data.folders || []) if (f && f.id) await F.put(f);
-    toast('Restoring…');
-    for (const t of tl) {
+    for (const [k, t] of tl.entries()) {
       if (!t || !t.id) continue;
+      toast(`Restoring ${k + 1}/${tl.length}…`, 60000);
       const srcs = [];
       for (const u of t.shots || (t.shot ? [t.shot] : [])) srcs.push(u.length > MAX_SHOT ? await readImg(await (await fetch(u)).blob()) : u);
       const { shots: _s, shot: _o, ...meta } = t;
@@ -424,7 +429,7 @@ $('#importFile').addEventListener('change', async e => {
       await putTrade(meta, srcs, trades.find(x => x.id === t.id)?.shotIds || []);
     }
     await load(); toast(`${tl.length} trades restored`);
-  } catch { toast('This backup file is not valid'); }
+  } catch (err) { console.error(err); toast('This backup file is not valid'); }
 });
 
 // ---------- Word download: all months, every trade with its screenshots ----------

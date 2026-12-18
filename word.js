@@ -1,13 +1,26 @@
 /* Download all months as one Word (.docx) file. Each trade is laid out like the trade detail view:
    Date / Day / Session / Time, then every screenshot, then Reason, Result, Entry, Risk Reward, Fib Level and Bias.
-   The docx library is loaded only when the button is pressed. */
+   The docx library is loaded only when the button is pressed.
+
+   Backup (backup: true): the same Word file, plus every trade's data kept inside it as a Word "custom XML" part
+   (Word keeps these parts when the file is opened and saved). Screenshots are stored only once, as the
+   document's own pictures; the data says which picture belongs to which trade (by picture order), so
+   readBackupWord() can bring every trade and its exact screenshots back. */
 const DOCX = 'https://cdn.jsdelivr.net/npm/docx@9.5.1/+esm';
+const JSZIP = 'https://cdn.jsdelivr.net/npm/jszip@3.10.1/+esm';
+const NS = 'urn:trade-journal:backup';
+const IMG_TYPE = { 'image/png': 'png', 'image/gif': 'gif', 'image/bmp': 'bmp' };   // anything else is stored as jpg
 const GOLD = 'B8913A', MUTED = '777777', TP = '1F9D55', SL = 'D64545';
 
 const imgSize = src => new Promise(res => { const i = new Image(); i.onload = () => res([i.naturalWidth, i.naturalHeight]); i.onerror = () => res([0, 0]); i.src = src; });
 const bytes = src => Uint8Array.from(atob(src.split(',')[1]), c => c.charCodeAt(0));
+const mimeOf = src => src.slice(5, src.indexOf(';'));   // 'data:image/jpeg;base64,…' -> 'image/jpeg'
+const toB64 = s => { const b = new TextEncoder().encode(s); let o = ''; for (let i = 0; i < b.length; i += 0x8000) o += String.fromCharCode(...b.subarray(i, i + 0x8000)); return btoa(o); };
+const fromB64 = s => new TextDecoder().decode(Uint8Array.from(atob(s), c => c.charCodeAt(0)));
+const attr = (tag, name) => (tag.match(new RegExp(`\\b${name}="([^"]*)"`)) || [])[1];
+const blipIds = xml => [...xml.matchAll(/<a:blip\b[^>]*?r:embed="([^"]+)"/g)].map(m => m[1]);   // pictures, in document order
 
-export async function downloadWord({ folders, trades, getShots, who, h, onProgress }) {
+export async function downloadWord({ folders, trades, getShots, who, h, onProgress, backup = false }) {
   const { Document, Packer, Paragraph, TextRun, ImageRun, HeadingLevel, Table, TableRow, TableCell, WidthType, BorderStyle } = await import(DOCX);
   const none = { style: BorderStyle.NONE, size: 0, color: 'FFFFFF' };
   const noBorders = { top: none, bottom: none, left: none, right: none, insideHorizontal: none, insideVertical: none };
@@ -21,6 +34,9 @@ export async function downloadWord({ folders, trades, getShots, who, h, onProgre
     new Paragraph({ heading: HeadingLevel.TITLE, children: [txt('Trade Journal')] }),
     new Paragraph({ children: [txt(`${who ? who + ' · ' : ''}Downloaded on ${h.fmtDate(new Date().toISOString().slice(0, 10))}`, { color: MUTED })] }),
   ];
+  if (backup) body.push(new Paragraph({ spacing: { after: 200 }, children: [txt('Backup file: keep it safe. The Restore button reads every trade and screenshot back from this file.', { italics: true, color: MUTED })] }));
+  const refs = new Map();   // trade id -> its screenshots: { i: picture number, type } or { src } (backup only)
+  const imgs = [];          // picture number -> screenshot data URL
 
   const order = ['Backtest', 'Journal'];
   const months = folders.slice().sort((a, b) => order.indexOf(a.mode) - order.indexOf(b.mode) || a.month.localeCompare(b.month));
@@ -51,12 +67,15 @@ export async function downloadWord({ folders, trades, getShots, who, h, onProgre
         ].map(([k, v]) => cell([new Paragraph({ children: [label(k)] }), new Paragraph({ children: [txt(v || '—', { bold: true })] })], 25)) })],
       }));
 
+      const own = [];
       for (const src of await getShots(t)) {
         let [w, ht] = await imgSize(src);
-        if (!w) continue;
+        if (!w) { own.push({ src }); continue; }   // not shown as a picture, but still kept in a backup
         const s = Math.min(600 / w, 760 / ht);
-        body.push(new Paragraph({ spacing: { before: 160 }, children: [new ImageRun({ type: 'jpg', data: bytes(src), transformation: { width: Math.round(w * s), height: Math.round(ht * s) } })] }));
+        body.push(new Paragraph({ spacing: { before: 160 }, children: [new ImageRun({ type: IMG_TYPE[mimeOf(src)] || 'jpg', data: bytes(src), transformation: { width: Math.round(w * s), height: Math.round(ht * s) } })] }));
+        own.push({ i: imgs.length, type: mimeOf(src) }); imgs.push(src);
       }
+      refs.set(t.id, own);
 
       const rows = [
         ['Reason', [txt(t.reason || '—')]],
@@ -88,9 +107,65 @@ export async function downloadWord({ folders, trades, getShots, who, h, onProgre
     },
     sections: [{ properties: { page: { margin: { top: 1000, bottom: 1000, left: 1000, right: 1000 } } }, children: body }],
   });
-  const blob = await Packer.toBlob(doc);
+  let blob = await Packer.toBlob(doc);
+  if (backup) {
+    // trades whose month page is missing are not in the document, but they still go into the backup
+    for (const t of trades) if (!refs.has(t.id)) refs.set(t.id, (await getShots(t)).map(src => ({ src })));
+    blob = await addBackupData(blob, {
+      app: 'trade-journal', kind: 'word-backup', v: 3, made: new Date().toISOString(), folders,
+      trades: trades.map(t => { const { shotIds, thumb, shots, shot, ...rest } = t; return { ...rest, shots: refs.get(t.id) || [] }; }),
+    }, imgs);
+  }
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
-  a.download = `trade-journal-${new Date().toISOString().slice(0, 10)}.docx`;
+  a.download = `trade-journal-${backup ? 'backup-' : ''}${new Date().toISOString().slice(0, 10)}.docx`;
   a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+
+
+// Put the backup data inside the .docx as a custom XML part (linked from the document, so Word keeps it).
+async function addBackupData(blob, data, imgs) {
+  const { default: JSZip } = await import(JSZIP);
+  const zip = await JSZip.loadAsync(blob);
+  // safety: if the pictures cannot be matched one-to-one, carry the screenshots inside the data instead
+  if (blipIds(await zip.file('word/document.xml').async('string')).length !== imgs.length)
+    for (const t of data.trades) t.shots = t.shots.map(s => s.i === undefined ? s : { src: imgs[s.i] });
+  let n = 1; while (zip.file(`customXml/item${n}.xml`)) n++;
+  const head = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n';
+  zip.file(`customXml/item${n}.xml`, `${head}<tradeJournalBackup xmlns="${NS}" v="3">${toB64(JSON.stringify(data))}</tradeJournalBackup>`);
+  zip.file(`customXml/itemProps${n}.xml`, `${head}<ds:datastoreItem ds:itemID="{${crypto.randomUUID().toUpperCase()}}" xmlns:ds="http://schemas.openxmlformats.org/officeDocument/2006/customXml"><ds:schemaRefs><ds:schemaRef ds:uri="${NS}"/></ds:schemaRefs></ds:datastoreItem>`);
+  zip.file(`customXml/_rels/item${n}.xml.rels`, `${head}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/customXmlProps" Target="itemProps${n}.xml"/></Relationships>`);
+  const relsPath = 'word/_rels/document.xml.rels';
+  zip.file(relsPath, (await zip.file(relsPath).async('string')).replace('</Relationships>',
+    `<Relationship Id="rIdTJBackup${n}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/customXml" Target="../customXml/item${n}.xml"/></Relationships>`));
+  let types = await zip.file('[Content_Types].xml').async('string');
+  if (!/Extension="xml"/i.test(types)) types = types.replace('</Types>', '<Default Extension="xml" ContentType="application/xml"/></Types>');
+  types = types.replace('</Types>', `<Override PartName="/customXml/itemProps${n}.xml" ContentType="application/vnd.openxmlformats-officedocument.customXmlProperties+xml"/></Types>`);
+  zip.file('[Content_Types].xml', types);
+  return zip.generateAsync({ type: 'blob', compression: 'DEFLATE', mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' });
+}
+
+// Read a backup .docx made above: returns { folders, trades } with each trade's screenshots as data URLs.
+export async function readBackupWord(file) {
+  const { default: JSZip } = await import(JSZIP);
+  const zip = await JSZip.loadAsync(file);
+  let data = null;
+  for (const name of Object.keys(zip.files).filter(n => /^customXml\/item\d+\.xml$/i.test(n))) {
+    const m = (await zip.file(name).async('string')).match(/<tradeJournalBackup\b[^>]*>([\s\S]*?)<\/tradeJournalBackup>/);
+    if (m) { data = JSON.parse(fromB64(m[1].replace(/\s+/g, ''))); break; }
+  }
+  if (!data || !Array.isArray(data.trades)) throw new Error('No Trade Journal backup inside this Word file');
+  const target = {};
+  for (const [tag] of (await zip.file('word/_rels/document.xml.rels').async('string')).matchAll(/<Relationship\b[^>]*>/g)) target[attr(tag, 'Id')] = attr(tag, 'Target');
+  const ids = blipIds(await zip.file('word/document.xml').async('string'));
+  const picture = async (i, type) => {
+    const t = target[ids[i]] || '';
+    const parts = [];
+    for (const p of (t.startsWith('/') ? t.slice(1) : 'word/' + t).split('/')) p === '..' ? parts.pop() : parts.push(p);
+    const f = zip.file(parts.join('/'));
+    if (!f) throw new Error(`Picture ${i + 1} is missing from the Word file`);
+    return `data:${type || 'image/jpeg'};base64,${await f.async('base64')}`;
+  };
+  for (const t of data.trades) t.shots = await Promise.all((t.shots || []).map(s => s.src || picture(s.i, s.type)));
+  return data;
 }

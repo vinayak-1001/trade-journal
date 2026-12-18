@@ -25,9 +25,9 @@
     <div class="brand">Trade <span>Journal</span><small>BACKTEST · JOURNAL · REVIEW</small></div>
     <div class="actions">
       <button class="btn btn--gold" id="wordBtn" title="Download all months and trades, with screenshots, as one Word file">⤓ Word</button>
-      <button class="btn" id="exportBtn" title="Download a backup file of all trades">⤓ Backup</button>
-      <button class="btn" id="importBtn" title="Bring trades back from a backup file">⤒ Restore</button>
-      <input type="file" id="importFile" accept="application/json" hidden>
+      <button class="btn" id="exportBtn" title="Download a backup Word file: every trade with its screenshots. Restore can read it back.">⤓ Backup</button>
+      <button class="btn" id="importBtn" title="Bring trades and screenshots back from a backup Word file (or an older .json backup)">⤒ Restore</button>
+      <input type="file" id="importFile" accept=".docx,.json,application/json,application/vnd.openxmlformats-officedocument.wordprocessingml.document" hidden>
       <div class="usermenu" id="usermenu">
         <button class="btn user" id="userBtn" aria-haspopup="true" aria-expanded="false"><img id="userPic" alt="" referrerpolicy="no-referrer"><span id="userName"></span><span class="usermenu__caret">▾</span></button>
         <div class="usermenu__list" role="menu"><button type="button" role="menuitem" id="logoutBtn"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg>Logout</button></div>
@@ -170,6 +170,6 @@
 <div class="lightbox" id="lightbox"><img alt=""></div>
 <div class="toast" id="toast"></div>
 
-<script type="module" src="app.js?v=11"></script>
+<script type="module" src="app.js?v=12"></script>
 </body>
 </html>
