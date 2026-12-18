@@ -77,12 +77,10 @@ function render() {
 
   const inF = trades.filter(t => t.folder === f.id);
   const tp = inF.filter(t => t.result === 'TP').length, sl = inF.filter(t => t.result === 'SL').length;
-  const rrs = inF.filter(t => t.result === 'TP').map(t => rrNum(t.rrMax)).filter(n => !isNaN(n));
   $('#sTotal').textContent = inF.length;
   $('#sTP').textContent = tp;
   $('#sSL').textContent = sl;
   $('#sWin').textContent = tp + sl ? Math.round(tp / (tp + sl) * 100) + '%' : '0%';
-  $('#sRR').textContent = rrs.length ? '1:' + (rrs.reduce((a, b) => a + b, 0) / rrs.length).toFixed(1) : '—';
 
   const shown = inF.filter(t => filter === 'All' || t.result === filter)
     .sort((a, b) => (b.date + b.time).localeCompare(a.date + a.time) || b.no - a.no);

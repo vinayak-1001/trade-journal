@@ -80,7 +80,7 @@ button { cursor: pointer; }
 .chip.on { color: var(--accent-2); border-color: var(--hi); background: var(--accent-soft); }
 
 /* Stats */
-.stats { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; margin-bottom: 22px; }
+.stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 22px; }
 .stat { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); padding: 16px 18px; box-shadow: var(--shadow); }
 .stat .k { font-size: 11px; letter-spacing: .18em; text-transform: uppercase; color: var(--muted); }
 .stat .v { font-family: var(--helv); font-weight: 700; font-size: 44px; line-height: 1.1; margin-top: 6px; letter-spacing: -.03em; }
