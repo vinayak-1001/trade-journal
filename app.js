@@ -224,6 +224,11 @@ async function openForm(t) {
 }
 function updateDay() { const v = $('#form').date.value; $('#form').day.value = v ? DAYS[new Date(v + 'T12:00:00').getDay()] : ''; }
 $('#form').date.addEventListener('input', updateDay);
+$('#form').time.addEventListener('change', e => {   // keep time on 5-minute steps (10:23 -> 10:25)
+  const v = e.target.value; if (!v) return;
+  const m = Math.min(Math.round(v.split(':').reduce((h, x) => h * 60 + +x) / 5) * 5, 1435);   // never past 23:55
+  e.target.value = `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+});
 
 // Day: type a letter and the day fills in — M Monday, Tu Tuesday, W Wednesday, T (or Th) Thursday, F Friday.
 // Picking a date fills it too. The Monday–Friday list opens only from the arrow button.
