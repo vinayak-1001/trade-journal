@@ -494,3 +494,47 @@ body::before { background: linear-gradient(160deg, #f0f5f7 0%, #e4ebef 55%, #d3d
 /* "Add Screenshot" button beside the Screenshots label in the trade form */
 .sec--row { display: flex; align-items: center; gap: 12px; }
 .btn--sm { min-height: 32px; padding: 4px 12px; font-size: 13px; color: var(--text); }
+
+/* ===== Journal palette: maroon #59171b + peach #fed7b8, gold #FFEB97 / brown #583714 as the highlight.
+   Light Journal only; the dark Backtest colours above are untouched. ===== */
+:root { --glow-light: 236, 196, 92; }   /* gold glow on the switch knob in Journal */
+:root.light {
+  --bg: #fdf1e8;
+  --text: #2b0b0e;
+  --muted: #6e3a36;
+  --accent: #59171b;
+  --accent-2: #2b0b0e;
+  --fill: #f4d77a;          /* gold between #FFEB97 and a deeper gold, so it reads on peach */
+  --on-fill: #583714;       /* luxury brown text on gold */
+  --hi: #b8862f;
+  --panel: rgba(255,250,245,.38);
+  --panel-2: rgba(255,250,245,.7);
+  --sheet: rgba(253,243,235,.94);
+  --line: rgba(89,23,27,.12);
+  --line-2: rgba(89,23,27,.24);
+  --accent-soft: rgba(244,215,122,.3);
+  --shadow: 0 10px 28px rgba(89,23,27,.1);
+  --glass-a: rgba(255,250,245,.78);
+  --glass-b: rgba(255,240,228,.34);
+  --glass-edge: rgba(255,252,248,.95);
+  --glass-drop: rgba(89,23,27,.1);
+}
+body::before { background: linear-gradient(160deg, #fdf1e8 0%, #f9e2d1 55%, #f2cdb3 100%); }
+.light .card__reason { color: #6e3a36; }
+.light .modal { background: rgba(43,11,14,.34); }
+.light .folder::before, .light .folder::after { background: rgba(89,23,27,.1); border-color: rgba(89,23,27,.2); }
+.light .folder__front { color: #2b0b0e; box-shadow: inset 0 1px 0 #fff, 0 4px 10px rgba(89,23,27,.12); }
+.light .btn--gold { border-color: #d9b45a; }
+.light .btn--gold:hover { background: #ffeb97; border-color: #c99a3a; }
+.light .tabs { background-color: rgba(89,23,27,.08); border-color: rgba(89,23,27,.06); box-shadow: inset 0 2px 8px rgba(89,23,27,.16), inset 0 -1px 0 #fff; }
+.light .tabs__knob { box-shadow: inset 0 1px 1px #fff, inset 0 -3px 8px rgba(89,23,27,.06), 0 6px 16px rgba(89,23,27,.18); }
+
+/* optional Note under Bias: two lines tall, can be dragged taller */
+.f--note { margin-top: 8px; }
+.f--note textarea { min-height: 0; height: auto; }
+.f label .opt { color: var(--muted); opacity: .7; }
+.detail dd.note { white-space: pre-wrap; }
+
+/* Backup button opens a small menu: Word file / PDF file */
+.backupmenu .usermenu__list button:hover { color: var(--text); }
+.backupmenu .usermenu__list { min-width: 160px; }

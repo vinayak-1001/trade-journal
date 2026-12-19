@@ -1,10 +1,11 @@
 /* Trade Journal — month-wise pages. Data is saved online in the signed-in user's account (see cloud.js), screenshots included. */
 import { onUser, login, logout, store, getShots, putTrade, delTrade } from './cloud.js';
-import { downloadWord, readBackupWord } from './word.js?v=7';
+import { downloadWord, readBackupWord } from './word.js?v=10';
 const TF = ['1D', 'H4', 'H1', 'M15'];
 const BIAS = ['Bullish', 'Bearish'];
 // line icons (lucide, 16px, 1.5 stroke) used in buttons the script writes
 const SVG = '<svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">';
+const CARET = '<span class="usermenu__caret">' + SVG + '<path d="m6 9 6 6 6-6"/></svg></span>';
 const ICON = {
   download: SVG + '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/></svg>',
   plus: SVG + '<path d="M5 12h14"/><path d="M12 5v14"/></svg>',
@@ -208,7 +209,7 @@ async function openForm(t) {
   f.date.min = fo.month + '-01';
   f.date.max = fo.month + '-' + new Date(+fo.month.slice(0, 4), +fo.month.slice(5), 0).getDate();
   f.time.value = t?.time || '';
-  ['reason', 'entry', 'rrMin', 'rrMax'].forEach(k => f[k].value = t?.[k] || '');
+  ['reason', 'entry', 'rrMin', 'rrMax', 'note'].forEach(k => f[k].value = t?.[k] || '');
   setFib(t?.fib || '');
   setSeg('session', t?.session || '');
   setSeg('result', t?.result || '');
@@ -290,6 +291,7 @@ $('#form').addEventListener('submit', async e => {
     session: getSeg('session'), result: getSeg('result'),
     reason: f.reason.value.trim(), entry: f.entry.value.trim(),
     rrMin: f.rrMin.value.trim(), rrMax: f.rrMax.value.trim(), fib: getFib(),
+    note: f.note.value.trim(),   // optional: an empty note never blocks saving
     bias: Object.fromEntries(TF.map(k => [k, getSeg('bias-' + k)])),
     thumb: await thumbOf(shots[0]),
   };
@@ -366,6 +368,7 @@ async function openView(t) {
       <dt>Risk Reward</dt><dd>Minimum - ${esc(t.rrMin) || '—'} &nbsp;&amp;&nbsp; Maximum - ${esc(t.rrMax) || '—'}</dd>
       <dt>Fib Level</dt><dd>${esc(t.fib) || '—'}</dd>
       <dt>Bias</dt><dd><div class="bias-list">${TF.map(k => `<span>${k}</span><span class="${biasOf(t, k)}">${biasOf(t, k) || '—'}</span>`).join('')}</div></dd>
+      ${t.note ? `<dt>Note</dt><dd class="note">${esc(t.note)}</dd>` : ''}
     </dl>
     <div class="foot">
       <button class="btn btn--danger" id="delBtn">Delete</button>
@@ -403,28 +406,40 @@ $('#filters').addEventListener('click', e => {
   filter = b.dataset.r; $$('.chip').forEach(c => c.classList.toggle('on', c === b)); render();
 });
 
-// Backup = a Word file with every trade and screenshot, and the data inside it so Restore can read it back
-$('#exportBtn').onclick = async () => {
+// Backup = a Word or PDF file with every trade and screenshot, and the data inside it so Restore can read it back
+function backupMenu(open) {
+  $('#backupMenu').classList.toggle('open', open); $('#exportBtn').setAttribute('aria-expanded', open);
+}
+$('#exportBtn').onclick = () => backupMenu(!$('#backupMenu').classList.contains('open'));
+document.addEventListener('click', e => { if (!e.target.closest('#backupMenu')) backupMenu(false); });
+async function makeBackup(kind) {
+  backupMenu(false);
   if (!folders.length && !trades.length) { toast('No trades yet'); return; }
   const b = $('#exportBtn'); b.disabled = true;
   try {
-    await downloadWord({
-      folders, trades, getShots, who: me?.displayName || me?.email || '', backup: true,
+    const opts = {
+      folders, trades, getShots, who: me?.displayName || me?.email || '',
       h: { fmtDate, fmtTime, monthName, rrNum, TF },
       onProgress: (i, n) => { b.textContent = `Backup ${i}/${n}…`; },
-    });
-    toast(`${folders.length} months, ${trades.length} trades backed up`);
+    };
+    if (kind === 'pdf') await (await import('./pdf.js?v=2')).downloadPdf(opts);
+    else await downloadWord({ ...opts, backup: true });
+    toast(`${folders.length} months, ${trades.length} trades backed up (${kind === 'pdf' ? 'PDF' : 'Word'})`);
   } catch (err) { console.error(err); toast('Could not make the backup. Please try again.'); }
-  finally { b.disabled = false; b.innerHTML = ICON.download + 'Backup'; }
-};
+  finally { b.disabled = false; b.innerHTML = ICON.download + 'Backup' + CARET; }
+}
+$('#backupWord').onclick = () => makeBackup('word');
+$('#backupPdf').onclick = () => makeBackup('pdf');
 $('#importBtn').onclick = () => $('#importFile').click();
 $('#importFile').addEventListener('change', async e => {
   const file = e.target.files[0]; e.target.value = '';
   if (!file) return;
   try {
-    const head = new Uint8Array(await file.slice(0, 2).arrayBuffer());
-    // a backup Word file (.docx is a zip: starts with "PK"), or an older .json backup
-    const data = head[0] === 0x50 && head[1] === 0x4b ? await readBackupWord(file) : JSON.parse(await file.text());
+    const head = new TextDecoder().decode(await file.slice(0, 5).arrayBuffer());
+    // a backup Word file (.docx is a zip: starts with "PK"), a backup PDF (starts with "%PDF"), or an older .json backup
+    const data = head.startsWith('PK') ? await readBackupWord(file)
+      : head.startsWith('%PDF') ? await (await import('./pdf.js?v=2')).readBackupPdf(file)
+      : JSON.parse(await file.text());
     const tl = Array.isArray(data) ? data : data.trades;
     if (!Array.isArray(tl)) throw new Error('bad file');
     for (const f of data.folders || []) if (f && f.id) await F.put(f);
@@ -440,21 +455,6 @@ $('#importFile').addEventListener('change', async e => {
     await load(); toast(`${tl.length} trades restored`);
   } catch (err) { console.error(err); toast('This backup file is not valid'); }
 });
-
-// ---------- Word download: all months, every trade with its screenshots ----------
-$('#wordBtn').onclick = async () => {
-  if (!trades.length) { toast('No trades yet'); return; }
-  const b = $('#wordBtn'); b.disabled = true;
-  try {
-    await downloadWord({
-      folders, trades, getShots, who: me?.displayName || me?.email || '',
-      h: { fmtDate, fmtTime, monthName, rrNum, TF },
-      onProgress: (i, n) => { b.textContent = `Word ${i}/${n}…`; },
-    });
-    toast('Word file downloaded');
-  } catch (e) { console.error(e); toast('Could not make the Word file. Please try again.'); }
-  finally { b.disabled = false; b.innerHTML = ICON.download + 'Word'; }
-};
 
 // ---------- login ----------
 onUser(async u => {

@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Trade Journal | Backtest &amp; Journal</title>
-<link rel="stylesheet" href="style.css?v=15">
+<link rel="stylesheet" href="style.css?v=18">
 </head>
 <body class="booting">
 <!-- Login screen (shown until the user signs in with Google) -->
@@ -24,10 +24,12 @@
   <header class="top">
     <div class="brand">Trade <span>Journal</span><small>Backtest · Journal · Review</small></div>
     <div class="actions">
-      <button class="btn" id="wordBtn" title="Download all months and trades, with screenshots, as one Word file"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/></svg>Word</button>
-      <button class="btn" id="exportBtn" title="Download a backup Word file: every trade with its screenshots. Restore can read it back."><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/></svg>Backup</button>
-      <button class="btn" id="importBtn" title="Bring trades and screenshots back from a backup Word file (or an older .json backup)"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m17 8-5-5-5 5"/><path d="M12 3v12"/></svg>Restore</button>
-      <input type="file" id="importFile" accept=".docx,.json,application/json,application/vnd.openxmlformats-officedocument.wordprocessingml.document" hidden>
+      <div class="usermenu backupmenu" id="backupMenu">
+        <button class="btn" id="exportBtn" aria-haspopup="true" aria-expanded="false" title="Download a backup of every trade with its screenshots, as a Word or PDF file. Restore can read either back."><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/></svg>Backup<span class="usermenu__caret"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></span></button>
+        <div class="usermenu__list" role="menu"><button type="button" role="menuitem" id="backupWord"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/></svg>Word file</button><button type="button" role="menuitem" id="backupPdf"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/></svg>PDF file</button></div>
+      </div>
+      <button class="btn" id="importBtn" title="Bring trades and screenshots back from a backup Word or PDF file (or an older .json backup)"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m17 8-5-5-5 5"/><path d="M12 3v12"/></svg>Restore</button>
+      <input type="file" id="importFile" accept=".docx,.pdf,.json,application/pdf,application/json,application/vnd.openxmlformats-officedocument.wordprocessingml.document" hidden>
       <div class="usermenu" id="usermenu">
         <button class="btn user" id="userBtn" aria-haspopup="true" aria-expanded="false"><img id="userPic" alt="" referrerpolicy="no-referrer"><span id="userName"></span><span class="usermenu__caret"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></span></button>
         <div class="usermenu__list" role="menu"><button type="button" role="menuitem" id="logoutBtn"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg>Logout</button></div>
@@ -154,6 +156,8 @@
       <div class="sec">Bias</div>
       <div class="bias-grid" id="biasGrid"></div>
 
+      <div class="f c4 f--note"><label>Note <span class="opt">(optional)</span></label><textarea name="note" rows="2" placeholder="Anything extra worth remembering about this trade"></textarea></div>
+
       <div class="form-foot">
         <button type="button" class="btn" data-close>Cancel</button>
         <button type="submit" class="btn btn--gold">Save Trade</button>
@@ -170,6 +174,6 @@
 <div class="lightbox" id="lightbox"><img alt=""></div>
 <div class="toast" id="toast"></div>
 
-<script type="module" src="app.js?v=17"></script>
+<script type="module" src="app.js?v=19"></script>
 </body>
 </html>

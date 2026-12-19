@@ -7,11 +7,12 @@
    (Word keeps these parts when the file is opened and saved). Screenshots are stored only once, as the
    document's own pictures; the data says which picture belongs to which trade (by picture order), so
    readBackupWord() can bring every trade and its exact screenshots back. */
+import { summarize, winRate, bestOf, TFS, SESSIONS, SETUPS, TYPES } from './stats.js?v=1';
 const DOCX = 'https://cdn.jsdelivr.net/npm/docx@9.5.1/+esm';
 const JSZIP = 'https://cdn.jsdelivr.net/npm/jszip@3.10.1/+esm';
 const NS = 'urn:trade-journal:backup';
 const IMG_TYPE = { 'image/png': 'png', 'image/gif': 'gif', 'image/bmp': 'bmp' };   // anything else is stored as jpg
-const GOLD = 'B8913A', MUTED = '777777', TP = '1F9D55', SL = 'D64545';
+const GOLD = 'B8913A', MUTED = '777777', TP = '1F9D55', SL = 'D64545', BEST = 'FDF6DD';
 
 const imgSize = src => new Promise(res => { const i = new Image(); i.onload = () => res([i.naturalWidth, i.naturalHeight]); i.onerror = () => res([0, 0]); i.src = src; });
 const bytes = src => Uint8Array.from(atob(src.split(',')[1]), c => c.charCodeAt(0));
@@ -52,6 +53,46 @@ export async function downloadWord({ folders, trades, getShots, who, h, onProgre
     new Paragraph({ children: [txt(`${who ? who + ' · ' : ''}Downloaded on ${h.fmtDate(new Date().toISOString().slice(0, 10))}`, { color: MUTED })] }),
   ];
   if (backup) body.push(new Paragraph({ spacing: { after: 200 }, children: [txt('Backup file: keep it safe. The Restore button reads every trade and screenshot back from this file.', { italics: true, color: MUTED })] }));
+  // first page(s): win-rate summary, Backtest and Journal each on their own
+  const inFile = folders.slice().sort((a, b) => a.month.localeCompare(b.month));
+  if (inFile.length) body.push(new Paragraph({ spacing: { after: 120 }, children: [txt('Months in this file: ' + ['Backtest', 'Journal'].flatMap(m => inFile.filter(f => f.mode === m).map(f => `${m} ${h.monthName(f.month)}`)).join(', '), { color: MUTED, size: 20 })] }));
+  const cellRuns = (b, o = {}) => !b || !b.n ? [txt('—', { color: 'AAAAAA' })]
+    : [txt(`${b.n} · ${b.tp}-${b.sl}   `, { size: 20, ...o }), txt(winRate(b) === null ? 'no result' : `${winRate(b)}%`, { size: 20, bold: true })];   // one line: trades · TP-SL, win rate
+  const sCell = (runs, w, fill, left) => new TableCell({ children: [new Paragraph({ alignment: left ? undefined : 'center', children: runs })], width: { size: w, type: WidthType.DXA },
+    margins: { top: 30, bottom: 30, left: 100, right: 100 }, ...(fill ? { shading: { type: ShadingType.CLEAR, color: 'auto', fill } } : {}) });
+  const sTable = (head, rows, widths) => new Table({
+    width: { size: TEXT_W, type: WidthType.DXA }, columnWidths: widths, layout: TableLayoutType.FIXED,
+    borders: { top: line, bottom: line, left: line, right: line, insideHorizontal: line, insideVertical: line },
+    rows: [new TableRow({ tableHeader: true, children: head.map((k, i) => sCell([txt(k, { bold: true, color: MUTED, size: 20 })], widths[i], 'F2F5F7', !i)) }),
+      ...rows.map(r => new TableRow({ cantSplit: true, children: r.map((c, i) => sCell(c.runs, widths[i], c.fill, !i)) }))],
+  });
+  const sHead = (text, note) => new Paragraph({ heading: HeadingLevel.HEADING_3, children: [txt(text), ...(note ? [txt('   ' + note, { size: 18, color: MUTED, bold: false })] : [])] });
+  const plainRows = (names, boxes) => { const best = bestOf(names.map(k => boxes[k])); return names.map(k => { const b = boxes[k], fill = b === best ? BEST : null;
+    return [{ runs: [txt(k, { bold: true })], fill }, { runs: [txt(b.n)], fill }, { runs: [txt(b.tp, { color: TP, bold: true })], fill }, { runs: [txt(b.sl, { color: SL, bold: true })], fill },
+      { runs: [txt(winRate(b) === null ? '—' : winRate(b) + '%', { bold: true })], fill }]; }); };
+  const W5 = [Math.round(TEXT_W * .32), ...Array(4).fill(Math.round(TEXT_W * .17))];
+  const modes = ['Backtest', 'Journal'].filter(m => trades.some(t => t.mode === m && folders.some(f => f.id === t.folder)));
+  for (const [k, m] of modes.entries()) {
+    const sum = summarize(trades.filter(t => t.mode === m && folders.some(f => f.id === t.folder)));
+    const a = sum.all, open = a.n - a.tp - a.sl;
+    body.push(new Paragraph({ heading: HeadingLevel.HEADING_1, pageBreakBefore: k > 0, children: [txt(`${m === 'Journal' ? 'Journal (Live)' : 'Backtest'} · Summary`)] }));
+    body.push(sTable(['Total Trades', 'TP', 'SL', 'Win Rate', 'No result yet'], [[
+      { runs: [txt(a.n, { bold: true, size: 28 })] }, { runs: [txt(a.tp, { bold: true, size: 28, color: TP })] }, { runs: [txt(a.sl, { bold: true, size: 28, color: SL })] },
+      { runs: [txt(winRate(a) === null ? '—' : winRate(a) + '%', { bold: true, size: 28 })] }, { runs: [txt(open, { size: 28, color: MUTED })] }]], Array(5).fill(Math.floor(TEXT_W / 5))));
+    body.push(sHead('Session'), sTable(['Session', 'Trades', 'TP', 'SL', 'Win Rate'], plainRows(SESSIONS, sum.session), W5));
+    body.push(sHead('Day'), sTable(['Day', 'Trades', 'TP', 'SL', 'Win Rate'], plainRows(Object.keys(sum.day), sum.day), W5));
+    const W6 = [Math.round(TEXT_W * .28), ...Array(4).fill(Math.round(TEXT_W * .18))];
+    const bestSetup = bestOf(SETUPS.flatMap(([n]) => TFS.map(tf => sum.setup[n][tf])));
+    const setupRows = SETUPS.map(([n]) => [{ runs: [txt(n, { bold: true })] }, ...TFS.map(tf => ({ runs: cellRuns(sum.setup[n][tf]), fill: sum.setup[n][tf] === bestSetup ? BEST : null }))]);
+    body.push(sHead('Setup', 'read from Reason · each box: trades · TP-SL, then win rate · a trade with two setups counts in both'), sTable(['Setup', ...TFS], setupRows, W6));
+    if (sum.unmatched.length) body.push(new Paragraph({ spacing: { before: 60 }, children: [txt(`Not matched: ${sum.unmatched.length} trade${sum.unmatched.length > 1 ? 's' : ''} whose Reason has no setup with a timeframe (Trade No ${sum.unmatched.map(t => t.no).join(', ')})`, { size: 18, color: MUTED })] }));
+    const W7 = [Math.round(TEXT_W * .2), ...Array(5).fill(Math.round(TEXT_W * .16))];
+    const bestType = bestOf(TYPES.map(n => sum.engulf[n].all));
+    const typeRows = TYPES.map(n => { const fill = sum.engulf[n].all === bestType ? BEST : null;
+      return [{ runs: [txt(n, { bold: true })], fill }, { runs: cellRuns(sum.engulf[n].all, { bold: true }), fill }, ...TFS.map(tf => ({ runs: cellRuns(sum.engulf[n][tf]), fill }))]; });
+    body.push(sHead('Engulfing', 'read from Entry'), sTable(['Type', 'All', ...TFS], typeRows, W7));
+    body.push(new Paragraph({ spacing: { before: 80 }, children: [txt('Gold = the best win rate in that table. Win rate = TP ÷ (TP + SL); trades with no result are not counted in it.', { size: 18, color: MUTED, italics: true })] }));
+  }
   const refs = new Map();   // trade id -> its screenshots: { i: picture number, type } or { src } (backup only)
   const imgs = [];          // picture number -> screenshot data URL
 
@@ -65,7 +106,7 @@ export async function downloadWord({ folders, trades, getShots, who, h, onProgre
       .sort((a, b) => (+a.no || Infinity) - (+b.no || Infinity) || (a.date + a.time).localeCompare(b.date + b.time));
     const tp = ts.filter(t => t.result === 'TP').length, sl = ts.filter(t => t.result === 'SL').length;
     body.push(
-      new Paragraph({ heading: HeadingLevel.HEADING_1, pageBreakBefore: mi > 0, children: [txt(`${f.mode === 'Journal' ? 'Journal (Live)' : 'Backtest'} · ${h.monthName(f.month)}`)] }),
+      new Paragraph({ heading: HeadingLevel.HEADING_1, pageBreakBefore: mi > 0 || modes.length > 0, children: [txt(`${f.mode === 'Journal' ? 'Journal (Live)' : 'Backtest'} · ${h.monthName(f.month)}`)] }),
       new Paragraph({ spacing: { after: 200 }, children: [
         txt(`Total Trades ${ts.length}   ·   `), txt(`TP ${tp}`, { color: TP, bold: true }), txt('   ·   '), txt(`SL ${sl}`, { color: SL, bold: true }),
         txt(`   ·   Win Rate ${tp + sl ? Math.round(tp / (tp + sl) * 100) : 0}%`),
@@ -91,6 +132,7 @@ export async function downloadWord({ folders, trades, getShots, who, h, onProgre
         ['Fib Level', [txt(t.fib || '—')]],
         // all four timeframes on one line; a no-break space keeps each timeframe next to its value
         ['Bias', h.TF.flatMap((k, j) => [txt(`${j ? '   ·   ' : ''}${k}\u00A0`, { bold: true }), txt(['Bullish', 'Bearish'].includes(t.bias?.[k]) ? t.bias[k] : '—')])],
+        ...(t.note ? [['Note', lines(t.note)]] : []),   // only when the trade has a note
       ]));
 
       // then the screenshots, each at full page width
@@ -114,6 +156,7 @@ export async function downloadWord({ folders, trades, getShots, who, h, onProgre
         { id: 'Title', name: 'Title', run: { size: 56, bold: true, color: GOLD } },
         { id: 'Heading1', name: 'Heading 1', run: { size: 36, bold: true, color: GOLD }, paragraph: { spacing: { after: 120 } } },
         { id: 'Heading2', name: 'Heading 2', run: { size: 28, bold: true }, paragraph: { spacing: { before: 120, after: 160 } } },
+        { id: 'Heading3', name: 'Heading 3', run: { size: 24, bold: true, color: GOLD }, paragraph: { spacing: { before: 200, after: 80 } } },
       ],
     },
     sections: [{ properties: { page: { size: { width: PAGE_W, height: PAGE_H }, margin: { top: MARGIN, bottom: MARGIN, left: MARGIN, right: MARGIN } } }, children: body }],
