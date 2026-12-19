@@ -695,3 +695,38 @@ body::before { background:
 .light .chip, .light .x { background-color: var(--panel); }
 .light .chip.on { background-color: var(--panel-2); }
 .light .page.on { background-color: var(--panel); border-color: #ffd556; }
+
+/* chosen filter (All / TP / SL) is easy to see: solid fill + a tick, like the other chosen options */
+.chip.on, .light .chip.on { background-color: var(--fill); background-image: none; border-color: var(--fill); color: var(--on-fill); font-weight: 600; }
+.chip.on::before { content: ''; display: inline-block; width: 12px; height: 12px; margin: 0 5px -1px 0; background: currentColor;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E") center / contain no-repeat;
+          mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E") center / contain no-repeat; }
+
+/* ===== Journal palette v4, from the user's black reference: black #050202 on top, a red (left) to
+   orange (right) light rising from the bottom. #FFEB13 yellow, #FF1B1C red, #C6C6C6 grey, #FFFFFF.
+   Cards keep their solid dark glass; only the background and the accent colours change. ===== */
+:root.light {
+  --bg: #050202;
+  --muted: #c6c6c6;
+  --accent: #ffeb13;
+  --fill: #ffeb13;
+  --on-fill: #050202;
+  --hi: #ffeb13;
+  --accent-soft: rgba(255,235,19,.16);
+  --sl: #ff1b1c; --sl-soft: rgba(255,27,28,.16); --bear: #ff1b1c;
+  --panel: rgba(30,26,26,.88);
+  --panel-2: rgba(44,38,38,.94);
+  --sheet: rgba(14,10,10,.94);
+  --rim-c: rgba(255,170,120,.16);
+  --glow-light: 255, 235, 19;
+}
+body::before { background:
+    radial-gradient(70vw 48vh at 8% 104%, rgba(170,40,16,.95), transparent 72%),
+    radial-gradient(70vw 50vh at 96% 106%, rgba(222,118,42,.95), transparent 72%),
+    radial-gradient(110vw 40vh at 50% 100%, rgba(120,40,12,.6), transparent 75%),
+    linear-gradient(180deg, #050202 0%, #050202 52%, #1a0805 72%, #3a1408 100%); }
+.light .card__reason { color: #e2e2e2; }
+.light .btn--gold { border-color: #ffeb13; }
+.light .btn--gold:hover { background: #fff25a; border-color: #fff25a; }
+.light .page.on { border-color: #ffeb13; }
+.light .f input:focus, .light .f select:focus, .light .f textarea:focus { box-shadow: 0 0 0 3px rgba(255,235,19,.25); }
