@@ -730,3 +730,6 @@ body::before { background:
 .light .btn--gold:hover { background: #fff25a; border-color: #fff25a; }
 .light .page.on { border-color: #ffeb13; }
 .light .f input:focus, .light .f select:focus, .light .f textarea:focus { box-shadow: 0 0 0 3px rgba(255,235,19,.25); }
+
+/* water ripples behind the cards (drawn by waves.js); never catches clicks */
+#waves { position: fixed; inset: 0; width: 100%; height: 100%; z-index: -1; pointer-events: none; }
