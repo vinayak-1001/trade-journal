@@ -610,3 +610,28 @@ body::before { background: linear-gradient(160deg, #f8f4ff 0%, #f0e8ff 50%, #ddc
 .light .tabs { background-color: rgba(74,29,120,.08); border-color: rgba(74,29,120,.06); box-shadow: inset 0 2px 8px rgba(74,29,120,.16), inset 0 -1px 0 #fff; }
 .light .tabs__knob { box-shadow: inset 0 1px 1px #fff, inset 0 -3px 8px rgba(74,29,120,.06), 0 6px 16px rgba(74,29,120,.18); }
 .light .f input:focus, .light .f select:focus, .light .f textarea:focus { box-shadow: 0 0 0 3px rgba(139,74,227,.25); }
+
+/* ===== Backtest background, from the user's reference: near-black navy with a soft blue light
+   rising from the bottom centre. Dark Backtest only; Journal (light) draws its own body::before on top. ===== */
+:root { --bg: #05090f; --sheet: rgba(10,18,28,.9); }
+:root.light { --bg: #f0e8ff; --sheet: rgba(245,240,255,.95); }
+body { background-image:
+    radial-gradient(38vw 26vh at 50% 100%, rgba(200,226,250,.38), transparent 70%),
+    radial-gradient(75vw 60vh at 50% 100%, rgba(56,120,200,.5), transparent 72%),
+    radial-gradient(60vw 45vh at 50% 0%, rgba(30,60,100,.18), transparent 70%),
+    linear-gradient(180deg, #04070c 0%, #070d16 50%, #0b1a2c 100%); }
+/* Backtest glass like the reference cards (Digital Wallet, Transaction): dark see-through navy glass,
+   a thin bright rim, and a blue (not magenta) glow on the switch. Light Journal keeps its own values. */
+:root {
+  --panel: rgba(12,24,40,.34);
+  --panel-2: rgba(22,40,64,.58);
+  --line: rgba(255,255,255,.12);
+  --line-2: rgba(255,255,255,.26);
+  --glass-a: rgba(255,255,255,.07);
+  --glass-b: rgba(255,255,255,.012);
+  --glass-edge: rgba(255,255,255,.16);
+  --glass-drop: rgba(0,0,0,.4);
+  --rim-a: rgba(255,255,255,.32);
+  --rim-c: rgba(160,200,240,.16);
+  --glow-dark: 110, 170, 235;
+}
