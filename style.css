@@ -490,3 +490,7 @@ body::before { background: linear-gradient(160deg, #f0f5f7 0%, #e4ebef 55%, #d3d
   .actions .btn { padding: 8px 12px; }
   .page { min-width: 228px; }
 }
+
+/* "Add Screenshot" button beside the Screenshots label in the trade form */
+.sec--row { display: flex; align-items: center; gap: 12px; }
+.btn--sm { min-height: 32px; padding: 4px 12px; font-size: 13px; color: var(--text); }

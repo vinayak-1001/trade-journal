@@ -335,6 +335,7 @@ $('#drop').addEventListener('click', e => {
   if (th) { openLightbox(shots[+th.dataset.i]); return; }
   $('#shotFile').click();   // empty area or "Add more"
 });
+$('#addShotBtn').addEventListener('click', () => $('#shotFile').click());   // same file picker as the box below
 $('#shotFile').addEventListener('change', async e => { await addFiles(e.target.files); e.target.value = ''; });
 ['dragenter', 'dragover'].forEach(ev => $('#drop').addEventListener(ev, e => { e.preventDefault(); $('#drop').classList.add('over'); }));
 ['dragleave', 'drop'].forEach(ev => $('#drop').addEventListener(ev, e => { e.preventDefault(); $('#drop').classList.remove('over'); }));
