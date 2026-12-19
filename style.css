@@ -575,3 +575,38 @@ body::before { background: linear-gradient(160deg, #fdf1e8 0%, #f9e2d1 55%, #f2c
 .gicon__front b { margin-top: 3px; font: 700 7px/1 var(--body); letter-spacing: .04em; color: #fff; text-shadow: 0 1px 2px rgba(0,0,0,.35); }
 .gicon { transform: scale(1.25); margin: 4px 6px 4px 4px; }   /* a little bigger, like the reference */
 .backupmenu .usermenu__list button { font-size: 15px; }
+
+/* ===== Journal palette v2: light lavender with purple (#190B2E, #4A1D78, #8B4AE3, #C2A4F4, #F0E8FF).
+   Replaces the maroon/peach Journal colours above. Light Journal only; dark Backtest is untouched. ===== */
+:root { --glow-light: 139, 74, 227; }   /* purple glow on the switch knob in Journal */
+:root.light {
+  --bg: #f0e8ff;
+  --text: #190b2e;
+  --muted: #5b4682;
+  --accent: #4a1d78;
+  --accent-2: #190b2e;
+  --fill: #8b4ae3;          /* purple buttons and selected options */
+  --on-fill: #ffffff;
+  --hi: #8b4ae3;
+  --panel: rgba(250,247,255,.42);
+  --panel-2: rgba(250,247,255,.72);
+  --sheet: rgba(245,240,255,.95);
+  --line: rgba(74,29,120,.12);
+  --line-2: rgba(74,29,120,.24);
+  --accent-soft: rgba(194,164,244,.32);
+  --shadow: 0 10px 28px rgba(74,29,120,.12);
+  --glass-a: rgba(250,247,255,.8);
+  --glass-b: rgba(240,232,255,.36);
+  --glass-edge: rgba(253,251,255,.95);
+  --glass-drop: rgba(74,29,120,.12);
+}
+body::before { background: linear-gradient(160deg, #f8f4ff 0%, #f0e8ff 50%, #ddcbfa 100%); }
+.light .card__reason { color: #5b4682; }
+.light .modal { background: rgba(25,11,46,.36); }
+.light .folder::before, .light .folder::after { background: rgba(74,29,120,.1); border-color: rgba(74,29,120,.2); }
+.light .folder__front { color: #190b2e; box-shadow: inset 0 1px 0 #fff, 0 4px 10px rgba(74,29,120,.12); }
+.light .btn--gold { border-color: #7a3ad6; }
+.light .btn--gold:hover { background: #7a3ad6; border-color: #6a2fc2; }
+.light .tabs { background-color: rgba(74,29,120,.08); border-color: rgba(74,29,120,.06); box-shadow: inset 0 2px 8px rgba(74,29,120,.16), inset 0 -1px 0 #fff; }
+.light .tabs__knob { box-shadow: inset 0 1px 1px #fff, inset 0 -3px 8px rgba(74,29,120,.06), 0 6px 16px rgba(74,29,120,.18); }
+.light .f input:focus, .light .f select:focus, .light .f textarea:focus { box-shadow: 0 0 0 3px rgba(139,74,227,.25); }
