@@ -635,3 +635,63 @@ body { background-image:
   --rim-c: rgba(160,200,240,.16);
   --glow-dark: 110, 170, 235;
 }
+
+/* ===== Journal palette v3, from the user's orange reference: dark #161316 with a deep orange light
+   coming in from the left; #282828 glass, #FFD556 yellow, #EAFF00 lime, #FFFFFF text.
+   Replaces the lavender Journal. Backtest is untouched. The class is still "light" (it only marks Journal). ===== */
+:root.light {
+  color-scheme: dark;
+  --bg: #161316;
+  --text: #ffffff;
+  --muted: rgba(255,236,224,.74);
+  --accent: #ffd556;
+  --accent-2: #ffffff;
+  --fill: #ffd556;           /* yellow buttons and chosen options */
+  --on-fill: #161316;
+  --hi: #eaff00;             /* lime, only for a focused or picked edge */
+  --panel: rgba(40,40,40,.3);
+  --panel-2: rgba(40,40,40,.58);
+  --sheet: rgba(26,20,22,.92);
+  --line: rgba(255,255,255,.14);
+  --line-2: rgba(255,255,255,.3);
+  --accent-soft: rgba(255,213,86,.18);
+  --tp: #3fcf8e; --tp-soft: rgba(63,207,142,.16);
+  --sl: #ff6b7d; --sl-soft: rgba(255,107,125,.18);
+  --bull: #3fcf8e; --bear: #ff6b7d;
+  --shadow: 0 10px 30px rgba(20,6,0,.4);
+  --glass-a: rgba(255,255,255,.1);
+  --glass-b: rgba(255,255,255,.02);
+  --glass-edge: rgba(255,255,255,.22);
+  --glass-drop: rgba(20,6,0,.38);
+  --rim-a: rgba(255,255,255,.42);
+  --rim-b: rgba(255,255,255,.04);
+  --rim-c: rgba(255,190,140,.2);
+  --glass-glow: rgba(255,255,255,.05);
+  --glow-light: 255, 213, 86;   /* yellow glow on the switch knob */
+}
+body::before { background:
+    radial-gradient(30vw 36vh at 0% 44%, rgba(255,160,120,.85), transparent 70%),
+    radial-gradient(70vw 75vh at 0% 72%, rgba(255,72,0,.95), transparent 72%),
+    radial-gradient(90vw 70vh at 70% 60%, rgba(150,48,8,.75), transparent 75%),
+    linear-gradient(180deg, #140e0e 0%, #2a1208 30%, #5a1f06 60%, #3a1406 100%); }
+.light .card__reason { color: rgba(255,236,224,.86); }
+.light .modal { background: rgba(10,6,6,.62); }
+.light .folder::before, .light .folder::after { background: rgba(255,255,255,.12); border-color: rgba(255,255,255,.22); }
+.light .folder__front { color: #fff; text-shadow: 0 1px 2px rgba(0,0,0,.45); background: linear-gradient(180deg, rgba(255,255,255,.34), rgba(255,255,255,.1)); border-color: rgba(255,255,255,.42); box-shadow: inset 0 1px 0 rgba(255,255,255,.35), 0 4px 10px rgba(0,0,0,.25); }
+.light .btn--gold { border-color: #ffd556; }
+.light .btn--gold:hover { background: #ffe07a; border-color: #ffe07a; }
+.light .tabs { background-color: rgba(10,6,6,.38); border-color: rgba(255,255,255,.06); box-shadow: inset 0 2px 8px rgba(0,0,0,.5), inset 0 -1px 0 rgba(255,255,255,.08); }
+.light .tabs__knob { border-color: rgba(255,255,255,.38); background: linear-gradient(150deg, rgba(255,255,255,.32), rgba(255,255,255,.07) 55%, rgba(255,255,255,.15));
+  box-shadow: inset 0 1px 1px rgba(255,255,255,.7), inset 0 -4px 10px rgba(255,255,255,.1), 0 6px 18px rgba(0,0,0,.45); }
+.light .f input:focus, .light .f select:focus, .light .f textarea:focus { box-shadow: 0 0 0 3px rgba(255,213,86,.28); }
+/* Journal cards stay one solid palette colour (#282828); the orange lives only in the background */
+:root.light {
+  --panel: rgba(40,40,40,.88);
+  --panel-2: rgba(52,52,52,.94);
+  --glass-a: rgba(255,255,255,.06);
+  --glass-b: rgba(255,255,255,.01);
+  --glass-blur: blur(22px) saturate(100%);
+}
+.light .chip, .light .x { background-color: var(--panel); }
+.light .chip.on { background-color: var(--panel-2); }
+.light .page.on { background-color: var(--panel); border-color: #ffd556; }
