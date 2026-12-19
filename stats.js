@@ -50,7 +50,7 @@ export const bestOf = boxes => boxes.reduce((best, b) => winRate(b) === null ? b
 export function summarize(trades) {
   const all = box(), session = Object.fromEntries(SESSIONS.map(k => [k, box()]));
   const day = Object.fromEntries(WEEK.map(k => [k, box()]));
-  const setup = Object.fromEntries(SETUPS.map(([k]) => [k, Object.fromEntries(TFS.map(tf => [tf, box()]))]));
+  const setup = Object.fromEntries(SETUPS.map(([k]) => [k, { all: box(), ...Object.fromEntries(TFS.map(tf => [tf, box()])) }]));
   const engulf = Object.fromEntries(TYPES.map(k => [k, { all: box(), ...Object.fromEntries(TFS.map(tf => [tf, box()])) }]));
   const unmatched = [];
   for (const t of trades) {
@@ -59,6 +59,7 @@ export function summarize(trades) {
     if (t.day) add(day[t.day] ||= box(), t);   // a weekend day only shows if a trade has one
     const su = setupsOf(t.reason);
     su.forEach(([tf, name]) => add(setup[name][tf], t));
+    new Set(su.map(([, name]) => name)).forEach(name => add(setup[name].all, t));   // Overall: each trade once per setup
     if (!su.length) unmatched.push(t);
     const e = engulfOf(t.entry);
     if (e) { add(engulf[e.type].all, t); if (e.tf) add(engulf[e.type][e.tf], t); }

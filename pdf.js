@@ -1,9 +1,11 @@
-/* Backup as a PDF file: the same pages as the Word backup (summary first, then every month and trade with its
-   screenshots), plus the full backup data attached inside the PDF as "trade-journal-backup.json", so
-   readBackupPdf() can bring every trade and screenshot back. pdf-lib is loaded only when it is needed. */
-import { summarize, winRate, bestOf, TFS, SESSIONS, SETUPS, TYPES } from './stats.js?v=1';
+/* Backup as PDF files, downloaded together: one for Backtest ("Backtest Journal") and one for Journal
+   ("Live Journal"). Each has the same pages as the Word backup for its part (summary first, then every month and
+   trade with its screenshots), plus that part's backup data attached inside as "trade-journal-backup.json", so
+   readBackupPdf() can bring its trades and screenshots back. pdf-lib is loaded only when it is needed. */
+import { summarize, winRate, bestOf, TFS, SESSIONS, SETUPS, TYPES } from './stats.js?v=2';
 const PDFLIB = 'https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/+esm';
 const ATTACH = 'trade-journal-backup.json';
+const PART = { Backtest: { title: 'Backtest Journal', file: 'backtest' }, Journal: { title: 'Live Journal', file: 'live' } };
 
 const W = 595.28, H = 841.89, M = 48, TW = W - 2 * M;   // A4 in points
 const hex = (lib, h) => lib.rgb(parseInt(h.slice(0, 2), 16) / 255, parseInt(h.slice(2, 4), 16) / 255, parseInt(h.slice(4, 6), 16) / 255);
@@ -11,8 +13,28 @@ const hex = (lib, h) => lib.rgb(parseInt(h.slice(0, 2), 16) / 255, parseInt(h.sl
 const SAFE = /[^\x20-\x7E\xA0-\xFF\u2013\u2014\u2018\u2019\u201C\u201D\u2022\u2026\u20AC]/g;
 const clean = s => String(s ?? '').replace(/\t/g, ' ').replace(/÷/g, '/').replace(SAFE, '?');
 
+// returns the titles of the files it downloaded, e.g. ['Backtest Journal', 'Live Journal']
 export async function downloadPdf({ folders, trades, getShots, who, h, onProgress }) {
   const lib = await import(PDFLIB);
+  const modeOf = x => x.mode === 'Journal' ? 'Journal' : 'Backtest';
+  const parts = ['Backtest', 'Journal'].map(m => ({ m, folders: folders.filter(f => modeOf(f) === m), trades: trades.filter(t => modeOf(t) === m) }))
+    .filter(p => p.folders.length || p.trades.length);
+  const total = parts.reduce((n, p) => n + p.trades.filter(t => p.folders.some(f => f.id === t.folder)).length, 0);
+  const step = { done: 0, tick: () => onProgress?.(++step.done, total) };
+  const made = [];
+  for (const p of parts) {
+    const blob = await makePdf(lib, { ...p, getShots, who, h, step });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `trade-journal-${PART[p.m].file}-${new Date().toISOString().slice(0, 10)}.pdf`;
+    a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+    made.push(PART[p.m].title);
+    await new Promise(r => setTimeout(r, 700));   // a short gap so the browser takes each download
+  }
+  return made;
+}
+
+async function makePdf(lib, { m, folders, trades, getShots, who, h, step }) {
   const { PDFDocument, StandardFonts } = lib;
   const pdf = await PDFDocument.create();
   const F = { r: await pdf.embedFont(StandardFonts.Helvetica), b: await pdf.embedFont(StandardFonts.HelveticaBold), i: await pdf.embedFont(StandardFonts.HelveticaOblique) };
@@ -37,13 +59,13 @@ export async function downloadPdf({ folders, trades, getShots, who, h, onProgres
     for (const l of wrap(text, font, size, TW)) { room(size * 1.3); y -= size * 1.05; page.drawText(l, { x: M, y, size, font, color }); y -= size * .25; }
     y -= gap;
   };
-  // a table row: cells = [{ lines: [{ t, font, size, color }], w, fill, center }]; rows never split across pages
-  const row = cells => {
+  // a table row starting at x0: cells = [{ lines: [{ t, font, size, color }], w, fill, center }]; rows never split across pages
+  const row = (cells, x0 = M) => {
     const pad = c => c.pad ?? 3.5, lh = s => s * 1.25;
     const laid = cells.map(c => c.lines.flatMap(l => wrap(l.t, l.font || F.r, l.size || 10, c.w - 2 * pad(c)).map(t => ({ ...l, t }))));
     const ht = Math.max(...laid.map((ls, i) => ls.reduce((s, l) => s + lh(l.size || 10), 0) + 2 * pad(cells[i])));
     room(ht);
-    let x = M;
+    let x = x0;
     cells.forEach((c, i) => {
       page.drawRectangle({ x, y: y - ht, width: c.w, height: ht, color: c.fill, borderColor: C.line, borderWidth: .6 });
       let ty = y - pad(c);
@@ -58,39 +80,48 @@ export async function downloadPdf({ folders, trades, getShots, who, h, onProgres
   };
   const L = (t, o = {}) => ({ t: String(t ?? ''), ...o });
   const boxLines = (b, bold) => !b || !b.n ? [L('—', { color: C.dim })]
-    : [L(`${b.n} · ${b.tp}-${b.sl}   ${winRate(b) === null ? 'no result' : winRate(b) + '%'}`, bold ? { font: F.b, size: 9.5 } : { size: 9.5 })];   // one line: trades · TP-SL, win rate
-  const head = (names, widths) => row(names.map((k, i) => ({ lines: [L(k, { font: F.b, size: 9.5, color: C.muted })], w: widths[i], fill: C.label, center: i > 0 })));
-  const h3 = (text, note) => { room(40); y -= 6; page.drawText(clean(text), { x: M, y: y - 12, size: 12.5, font: F.b, color: C.gold });
+    : [L(`${b.n} · ${b.tp}-${b.sl}   ${winRate(b) === null ? '—' : winRate(b) + '%'}`, bold ? { font: F.b, size: 9.5 } : { size: 9.5 })];   // one line: trades · TP-SL, win rate
+  const head = (names, widths, x0) => row(names.map((k, i) => ({ lines: [L(k, { font: F.b, size: 9.5, color: C.muted })], w: widths[i], fill: C.label, center: i > 0 })), x0);
+  const title3 = (text, x) => page.drawText(clean(text), { x, y: y - 12, size: 12.5, font: F.b, color: C.gold });
+  const h3 = (text, note) => { room(40); y -= 6; title3(text, M);
     if (note) page.drawText(clean(note), { x: M + F.b.widthOfTextAtSize(clean(text), 12.5) + 10, y: y - 12, size: 8, font: F.r, color: C.muted }); y -= 18; };
-  const plain = (names, boxes, widths) => { const best = bestOf(names.map(k => boxes[k]));
+  const plain = (names, boxes, widths, x0) => { const best = bestOf(names.map(k => boxes[k]));
     names.forEach(k => { const b = boxes[k], fill = b === best ? C.best : undefined;
       row([{ lines: [L(k, { font: F.b })], w: widths[0], fill }, { lines: [L(b.n)], w: widths[1], fill, center: true }, { lines: [L(b.tp, { font: F.b, color: C.tp })], w: widths[2], fill, center: true },
-        { lines: [L(b.sl, { font: F.b, color: C.sl })], w: widths[3], fill, center: true }, { lines: [L(winRate(b) === null ? '—' : winRate(b) + '%', { font: F.b })], w: widths[4], fill, center: true }]); }); };
+        { lines: [L(b.sl, { font: F.b, color: C.sl })], w: widths[3], fill, center: true }, { lines: [L(winRate(b) === null ? '—' : winRate(b) + '%', { font: F.b })], w: widths[4], fill, center: true }], x0); }); };
 
   // ---------- first page: title and summary ----------
   newPage();
-  para('Trade Journal', { font: F.b, size: 28, color: C.gold, gap: 2 });
+  para(PART[m].title, { font: F.b, size: 28, color: C.gold, gap: 2 });
   para(`${who ? who + ' · ' : ''}Downloaded on ${h.fmtDate(new Date().toISOString().slice(0, 10))}`, { color: C.muted, gap: 1 });
   para('Backup file: keep it safe. The Restore button reads every trade and screenshot back from this file.', { font: F.i, size: 10, color: C.muted, gap: 1 });
-  const inFile = folders.slice().sort((a, b) => a.month.localeCompare(b.month));
-  if (inFile.length) para('Months in this file: ' + ['Backtest', 'Journal'].flatMap(m => inFile.filter(f => f.mode === m).map(f => `${m} ${h.monthName(f.month)}`)).join(', '), { size: 9.5, color: C.muted });
+  const months = folders.slice().sort((a, b) => a.month.localeCompare(b.month));
+  if (months.length) para('Months in this file: ' + months.map(f => h.monthName(f.month)).join(', '), { size: 9.5, color: C.muted });
   const shown = t => folders.some(f => f.id === t.folder);
-  const W5 = [TW * .32, TW * .17, TW * .17, TW * .17, TW * .17];
-  const modes = ['Backtest', 'Journal'].filter(m => trades.some(t => t.mode === m && shown(t)));
-  for (const [k, m] of modes.entries()) {
-    if (k > 0) newPage();
-    const sum = summarize(trades.filter(t => t.mode === m && shown(t))), a = sum.all;
-    y -= 6; para(`${m === 'Journal' ? 'Journal (Live)' : 'Backtest'} · Summary`, { font: F.b, size: 17, color: C.gold });
+  const inPages = trades.filter(shown);
+  if (inPages.length) {
+    const sum = summarize(inPages), a = sum.all;
+    y -= 6; para('Summary', { font: F.b, size: 17, color: C.gold });
     head(['Total Trades', 'TP', 'SL', 'Win Rate', 'No result yet'], Array(5).fill(TW / 5));
     row([[a.n, C.text], [a.tp, C.tp], [a.sl, C.sl], [winRate(a) === null ? '—' : winRate(a) + '%', C.text], [a.n - a.tp - a.sl, C.muted]]
       .map(([v, color]) => ({ lines: [L(v, { font: F.b, size: 14, color })], w: TW / 5, center: true })));
-    h3('Session'); head(['Session', 'Trades', 'TP', 'SL', 'Win Rate'], W5); plain(SESSIONS, sum.session, W5);
-    h3('Day'); head(['Day', 'Trades', 'TP', 'SL', 'Win Rate'], W5); plain(Object.keys(sum.day), sum.day, W5);
-    const W6 = [TW * .28, TW * .18, TW * .18, TW * .18, TW * .18];
-    h3('Setup', 'read from Reason · each box: trades · TP-SL, then win rate · a trade with two setups counts in both');
-    head(['Setup', ...TFS], W6);
-    const bestSetup = bestOf(SETUPS.flatMap(([n]) => TFS.map(tf => sum.setup[n][tf])));
-    SETUPS.forEach(([n]) => row([{ lines: [L(n, { font: F.b })], w: W6[0] }, ...TFS.map((tf, i) => ({ lines: boxLines(sum.setup[n][tf]), w: W6[i + 1], center: true, fill: sum.setup[n][tf] === bestSetup ? C.best : undefined }))]));
+    // Session and Day side by side
+    const GAP = 14, HW = (TW - GAP) / 2, WS = [.28, .17, .15, .15, .25].map(k => k * HW), xR = M + HW + GAP, days = Object.keys(sum.day);
+    room(30 + (Math.max(SESSIONS.length, days.length) + 1) * 21);   // both tables on the same page
+    y -= 6; title3('Session', M); title3('Day', xR); y -= 18;
+    const top = y;
+    head(['Session', 'Trades', 'TP', 'SL', 'Win Rate'], WS, M); plain(SESSIONS, sum.session, WS, M);
+    const leftEnd = y; y = top;
+    head(['Day', 'Trades', 'TP', 'SL', 'Win Rate'], WS, xR); plain(days, sum.day, WS, xR);
+    y = Math.min(y, leftEnd);
+    // setups: every timeframe, then Overall (each trade counted once per setup)
+    const W6 = [TW * .24, TW * .15, TW * .15, TW * .15, TW * .15, TW * .16];
+    h3('Setup', 'read from Reason · each box: trades · TP-SL, then win rate · Overall counts each trade once');
+    head(['Setup', ...TFS, 'Overall'], W6);
+    const bestSetup = bestOf(SETUPS.map(([n]) => sum.setup[n].all));
+    SETUPS.forEach(([n]) => { const fill = sum.setup[n].all === bestSetup ? C.best : undefined;
+      row([{ lines: [L(n, { font: F.b })], w: W6[0], fill }, ...TFS.map((tf, i) => ({ lines: boxLines(sum.setup[n][tf]), w: W6[i + 1], center: true, fill })),
+        { lines: boxLines(sum.setup[n].all, true), w: W6[5], center: true, fill }]); });
     if (sum.unmatched.length) { y -= 4; para(`Not matched: ${sum.unmatched.length} trade${sum.unmatched.length > 1 ? 's' : ''} whose Reason has no setup with a timeframe (Trade No ${sum.unmatched.map(t => t.no).join(', ')})`, { size: 8.5, color: C.muted }); }
     const W7 = [TW * .2, TW * .16, TW * .16, TW * .16, TW * .16, TW * .16];
     h3('Engulfing', 'read from Entry'); head(['Type', 'All', ...TFS], W7);
@@ -101,21 +132,17 @@ export async function downloadPdf({ folders, trades, getShots, who, h, onProgres
   }
 
   // ---------- every month, then every trade with its screenshots ----------
-  const order = ['Backtest', 'Journal'];
-  const months = folders.slice().sort((a, b) => order.indexOf(a.mode) - order.indexOf(b.mode) || a.month.localeCompare(b.month));
-  const total = trades.filter(shown).length;
   const LW = TW * .26, VW = TW - LW, NW = TW * .1, DLW = TW * .11, DW = TW * .17, DYW = TW * .1, DYV = VW - NW - DLW - DW - DYW;
   const kept = new Map();   // trade id -> its screenshots (data URLs) for the attached backup data
-  let done = 0;
   for (const [mi, f] of months.entries()) {
-    if (mi > 0 || modes.length) newPage();
+    if (mi > 0 || inPages.length) newPage();
     const ts = trades.filter(t => t.folder === f.id).sort((a, b) => (+a.no || Infinity) - (+b.no || Infinity) || (a.date + a.time).localeCompare(b.date + b.time));
     const tp = ts.filter(t => t.result === 'TP').length, sl = ts.filter(t => t.result === 'SL').length;
-    para(`${f.mode === 'Journal' ? 'Journal (Live)' : 'Backtest'} · ${h.monthName(f.month)}`, { font: F.b, size: 17, color: C.gold });
+    para(`${m === 'Journal' ? 'Journal (Live)' : 'Backtest'} · ${h.monthName(f.month)}`, { font: F.b, size: 17, color: C.gold });
     para(`Total Trades ${ts.length}   ·   TP ${tp}   ·   SL ${sl}   ·   Win Rate ${tp + sl ? Math.round(tp / (tp + sl) * 100) : 0}%`, { size: 10.5, gap: 8 });
     if (!ts.length) para('No trades in this month.', { font: F.i, color: C.muted });
     for (const [i, t] of ts.entries()) {
-      onProgress?.(++done, total);
+      step.tick();
       if (i > 0) newPage();
       para(`Trade no- ${t.no}`, { font: F.b, size: 14, gap: 6 });
       const lab = (k, w) => ({ lines: [L(k, { font: F.b, color: C.muted })], w, fill: C.label, pad: 5 });
@@ -138,17 +165,13 @@ export async function downloadPdf({ folders, trades, getShots, who, h, onProgres
     }
   }
 
-  // ---------- the backup data, attached inside the PDF ----------
-  for (const t of trades) if (!kept.has(t.id)) kept.set(t.id, await getShots(t));
-  const data = { app: 'trade-journal', kind: 'pdf-backup', v: 3, made: new Date().toISOString(), folders,
+  // ---------- this part's backup data, attached inside the PDF ----------
+  for (const t of trades) if (!kept.has(t.id)) kept.set(t.id, await getShots(t));   // trades whose month page is missing still go in
+  const data = { app: 'trade-journal', kind: 'pdf-backup', v: 3, part: m, made: new Date().toISOString(), folders,
     trades: trades.map(t => { const { shotIds, thumb, shots, shot, ...rest } = t; return { ...rest, shots: kept.get(t.id) || [] }; }) };
   await pdf.attach(new TextEncoder().encode(JSON.stringify(data)), ATTACH, { mimeType: 'application/json', description: 'Trade Journal backup data (used by Restore)', creationDate: new Date(), modificationDate: new Date() });
-  pdf.setTitle('Trade Journal'); pdf.setAuthor(clean(who)); pdf.setCreator('Trade Journal'); pdf.setSubject('Trade Journal backup');
-  const blob = new Blob([await pdf.save()], { type: 'application/pdf' });
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob);
-  a.download = `trade-journal-backup-${new Date().toISOString().slice(0, 10)}.pdf`;
-  a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  pdf.setTitle(PART[m].title); pdf.setAuthor(clean(who)); pdf.setCreator('Trade Journal'); pdf.setSubject('Trade Journal backup');
+  return new Blob([await pdf.save()], { type: 'application/pdf' });
 }
 
 // a screenshot as a PDF picture: JPEG and PNG go in as they are, anything else is redrawn as JPEG first

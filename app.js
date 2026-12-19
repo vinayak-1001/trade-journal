@@ -1,6 +1,6 @@
 /* Trade Journal — month-wise pages. Data is saved online in the signed-in user's account (see cloud.js), screenshots included. */
 import { onUser, login, logout, store, getShots, putTrade, delTrade } from './cloud.js';
-import { downloadWord, readBackupWord } from './word.js?v=10';
+import { downloadWord, readBackupWord } from './word.js?v=11';
 const TF = ['1D', 'H4', 'H1', 'M15'];
 const BIAS = ['Bullish', 'Bearish'];
 // line icons (lucide, 16px, 1.5 stroke) used in buttons the script writes
@@ -422,9 +422,13 @@ async function makeBackup(kind) {
       h: { fmtDate, fmtTime, monthName, rrNum, TF },
       onProgress: (i, n) => { b.textContent = `Backup ${i}/${n}…`; },
     };
-    if (kind === 'pdf') await (await import('./pdf.js?v=2')).downloadPdf(opts);
-    else await downloadWord({ ...opts, backup: true });
-    toast(`${folders.length} months, ${trades.length} trades backed up (${kind === 'pdf' ? 'PDF' : 'Word'})`);
+    if (kind === 'pdf') {
+      const made = await (await import('./pdf.js?v=3')).downloadPdf(opts);   // Backtest and Live Journal, one PDF each
+      toast(`${made.length} PDF file${made.length > 1 ? 's' : ''} downloaded: ${made.join(' and ')}`);
+    } else {
+      await downloadWord({ ...opts, backup: true });
+      toast(`${folders.length} months, ${trades.length} trades backed up (Word)`);
+    }
   } catch (err) { console.error(err); toast('Could not make the backup. Please try again.'); }
   finally { b.disabled = false; b.innerHTML = ICON.download + 'Backup' + CARET; }
 }
@@ -438,7 +442,7 @@ $('#importFile').addEventListener('change', async e => {
     const head = new TextDecoder().decode(await file.slice(0, 5).arrayBuffer());
     // a backup Word file (.docx is a zip: starts with "PK"), a backup PDF (starts with "%PDF"), or an older .json backup
     const data = head.startsWith('PK') ? await readBackupWord(file)
-      : head.startsWith('%PDF') ? await (await import('./pdf.js?v=2')).readBackupPdf(file)
+      : head.startsWith('%PDF') ? await (await import('./pdf.js?v=3')).readBackupPdf(file)
       : JSON.parse(await file.text());
     const tl = Array.isArray(data) ? data : data.trades;
     if (!Array.isArray(tl)) throw new Error('bad file');

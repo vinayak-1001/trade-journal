@@ -7,7 +7,7 @@
    (Word keeps these parts when the file is opened and saved). Screenshots are stored only once, as the
    document's own pictures; the data says which picture belongs to which trade (by picture order), so
    readBackupWord() can bring every trade and its exact screenshots back. */
-import { summarize, winRate, bestOf, TFS, SESSIONS, SETUPS, TYPES } from './stats.js?v=1';
+import { summarize, winRate, bestOf, TFS, SESSIONS, SETUPS, TYPES } from './stats.js?v=2';
 const DOCX = 'https://cdn.jsdelivr.net/npm/docx@9.5.1/+esm';
 const JSZIP = 'https://cdn.jsdelivr.net/npm/jszip@3.10.1/+esm';
 const NS = 'urn:trade-journal:backup';
@@ -57,7 +57,7 @@ export async function downloadWord({ folders, trades, getShots, who, h, onProgre
   const inFile = folders.slice().sort((a, b) => a.month.localeCompare(b.month));
   if (inFile.length) body.push(new Paragraph({ spacing: { after: 120 }, children: [txt('Months in this file: ' + ['Backtest', 'Journal'].flatMap(m => inFile.filter(f => f.mode === m).map(f => `${m} ${h.monthName(f.month)}`)).join(', '), { color: MUTED, size: 20 })] }));
   const cellRuns = (b, o = {}) => !b || !b.n ? [txt('—', { color: 'AAAAAA' })]
-    : [txt(`${b.n} · ${b.tp}-${b.sl}   `, { size: 20, ...o }), txt(winRate(b) === null ? 'no result' : `${winRate(b)}%`, { size: 20, bold: true })];   // one line: trades · TP-SL, win rate
+    : [txt(`${b.n} · ${b.tp}-${b.sl}   `, { size: 20, ...o }), txt(winRate(b) === null ? '—' : `${winRate(b)}%`, { size: 20, bold: true })];   // one line: trades · TP-SL, win rate
   const sCell = (runs, w, fill, left) => new TableCell({ children: [new Paragraph({ alignment: left ? undefined : 'center', children: runs })], width: { size: w, type: WidthType.DXA },
     margins: { top: 30, bottom: 30, left: 100, right: 100 }, ...(fill ? { shading: { type: ShadingType.CLEAR, color: 'auto', fill } } : {}) });
   const sTable = (head, rows, widths) => new Table({
@@ -81,10 +81,11 @@ export async function downloadWord({ folders, trades, getShots, who, h, onProgre
       { runs: [txt(winRate(a) === null ? '—' : winRate(a) + '%', { bold: true, size: 28 })] }, { runs: [txt(open, { size: 28, color: MUTED })] }]], Array(5).fill(Math.floor(TEXT_W / 5))));
     body.push(sHead('Session'), sTable(['Session', 'Trades', 'TP', 'SL', 'Win Rate'], plainRows(SESSIONS, sum.session), W5));
     body.push(sHead('Day'), sTable(['Day', 'Trades', 'TP', 'SL', 'Win Rate'], plainRows(Object.keys(sum.day), sum.day), W5));
-    const W6 = [Math.round(TEXT_W * .28), ...Array(4).fill(Math.round(TEXT_W * .18))];
-    const bestSetup = bestOf(SETUPS.flatMap(([n]) => TFS.map(tf => sum.setup[n][tf])));
-    const setupRows = SETUPS.map(([n]) => [{ runs: [txt(n, { bold: true })] }, ...TFS.map(tf => ({ runs: cellRuns(sum.setup[n][tf]), fill: sum.setup[n][tf] === bestSetup ? BEST : null }))]);
-    body.push(sHead('Setup', 'read from Reason · each box: trades · TP-SL, then win rate · a trade with two setups counts in both'), sTable(['Setup', ...TFS], setupRows, W6));
+    const W6 = [Math.round(TEXT_W * .24), ...Array(4).fill(Math.round(TEXT_W * .15)), Math.round(TEXT_W * .16)];
+    const bestSetup = bestOf(SETUPS.map(([n]) => sum.setup[n].all));
+    const setupRows = SETUPS.map(([n]) => { const fill = sum.setup[n].all === bestSetup ? BEST : null;
+      return [{ runs: [txt(n, { bold: true })], fill }, ...TFS.map(tf => ({ runs: cellRuns(sum.setup[n][tf]), fill })), { runs: cellRuns(sum.setup[n].all, { bold: true }), fill }]; });
+    body.push(sHead('Setup', 'read from Reason · each box: trades · TP-SL, then win rate · Overall counts each trade once'), sTable(['Setup', ...TFS, 'Overall'], setupRows, W6));
     if (sum.unmatched.length) body.push(new Paragraph({ spacing: { before: 60 }, children: [txt(`Not matched: ${sum.unmatched.length} trade${sum.unmatched.length > 1 ? 's' : ''} whose Reason has no setup with a timeframe (Trade No ${sum.unmatched.map(t => t.no).join(', ')})`, { size: 18, color: MUTED })] }));
     const W7 = [Math.round(TEXT_W * .2), ...Array(5).fill(Math.round(TEXT_W * .16))];
     const bestType = bestOf(TYPES.map(n => sum.engulf[n].all));
