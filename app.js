@@ -215,7 +215,7 @@ async function openForm(t) {
   setSeg('result', t?.result || '');
   TF.forEach(k => setSeg('bias-' + k, t ? biasOf(t, k) : ''));
   $$('#form .missing').forEach(el => el.classList.remove('missing'));
-  f.day.value = t?.day || '';   // empty for a new trade; filled when a date is picked, typed, or chosen from the arrow
+  if (t?.day) f.day.value = t.day; else updateDay();   // a new trade gets the day of its date; it can still be changed by hand
   $('#daypick').classList.toggle('open', false);
   shots = loaded;
   renderShots();
@@ -224,6 +224,7 @@ async function openForm(t) {
 }
 function updateDay() { const v = $('#form').date.value; $('#form').day.value = v ? DAYS[new Date(v + 'T12:00:00').getDay()] : ''; }
 $('#form').date.addEventListener('input', updateDay);
+$('#form').date.addEventListener('change', updateDay);   // some browsers only send change from the date picker
 $('#form').time.addEventListener('change', e => {   // keep time on 5-minute steps (10:23 -> 10:25)
   const v = e.target.value; if (!v) return;
   const m = Math.min(Math.round(v.split(':').reduce((h, x) => h * 60 + +x) / 5) * 5, 1435);   // never past 23:55
