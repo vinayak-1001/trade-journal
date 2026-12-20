@@ -1,60 +1,70 @@
-// Water ripples in the page background: moving the mouse (or a finger) over the page
-// leaves waves like on water. Drawn on a small canvas behind the cards, so nothing on
-// top changes and clicks still go through. It sleeps when the water is calm.
+// Snow in the page background: moving the mouse (or a finger) over the page lets a few small
+// snow crystals fall gently from that spot and fade away. Drawn behind the cards, never catches
+// clicks, and stops drawing once the last flake has melted. Nothing moves on its own.
 const cv = document.getElementById('waves');
 if (cv && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
-  const S = 4;                       // one water cell = 4×4 screen pixels (keeps it light)
   const ctx = cv.getContext('2d');
-  let W, H, a, b, img, running = false, energy = 0, last = null;
+  const MAX = 70;                    // never more than this many flakes at once
+  let flakes = [], running = false, lastSpawn = 0, dpr = 1;
 
   function size() {
-    W = Math.ceil(innerWidth / S) + 2; H = Math.ceil(innerHeight / S) + 2;
-    cv.width = W; cv.height = H;
-    a = new Float32Array(W * H); b = new Float32Array(W * H);
-    img = ctx.createImageData(W, H);
+    dpr = Math.min(2, devicePixelRatio || 1);
+    cv.width = innerWidth * dpr; cv.height = innerHeight * dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   }
 
-  function drop(px, py, r, power) {
-    const cx = Math.round(px / S) + 1, cy = Math.round(py / S) + 1;
-    for (let y = -r; y <= r; y++) for (let x = -r; x <= r; x++) {
-      const d = Math.hypot(x, y); if (d > r) continue;
-      const i = (cy + y) * W + (cx + x);
-      if (i > W && i < W * (H - 1)) a[i] += power * Math.cos(d / r * Math.PI / 2);
+  function spawn(x, y, n) {
+    for (let i = 0; i < n && flakes.length < MAX; i++) {
+      const r = 1.6 + Math.random() * 3.2;
+      flakes.push({
+        x: x + (Math.random() - .5) * 26, y: y + (Math.random() - .5) * 14, r,
+        vy: .35 + Math.random() * .45 + r * .05,     // slow fall; bigger crystals fall a touch faster
+        sway: Math.random() * Math.PI * 2, swaySpeed: .012 + Math.random() * .02,
+        rot: Math.random() * Math.PI, spin: (Math.random() - .5) * .01,
+        age: 0, life: 210 + Math.random() * 150,     // about 3.5–6 seconds
+      });
     }
-    energy = 1; if (!running) { running = true; requestAnimationFrame(tick); }
+    if (!running) { running = true; requestAnimationFrame(tick); }
+  }
+
+  function crystal(f, alpha) {
+    ctx.save(); ctx.translate(f.x, f.y); ctx.rotate(f.rot);
+    ctx.globalAlpha = alpha;
+    if (f.r < 2.6) {                                  // small ones are soft dots
+      ctx.beginPath(); ctx.arc(0, 0, f.r * .7, 0, Math.PI * 2); ctx.fill();
+    } else {                                          // bigger ones are six-armed crystals
+      ctx.lineWidth = .9; ctx.beginPath();
+      for (let k = 0; k < 6; k++) {
+        const a = k * Math.PI / 3, c = Math.cos(a), s = Math.sin(a), L = f.r * 1.6, b = L * .55, t = L * .32;
+        ctx.moveTo(0, 0); ctx.lineTo(c * L, s * L);
+        ctx.moveTo(c * b, s * b); ctx.lineTo(c * b + Math.cos(a + .7) * t, s * b + Math.sin(a + .7) * t);
+        ctx.moveTo(c * b, s * b); ctx.lineTo(c * b + Math.cos(a - .7) * t, s * b + Math.sin(a - .7) * t);
+      }
+      ctx.stroke();
+    }
+    ctx.restore();
   }
 
   function tick() {
-    let e = 0;
-    for (let y = 1; y < H - 1; y++) for (let x = 1, i = y * W + 1; x < W - 1; x++, i++) {
-      const v = ((a[i - 1] + a[i + 1] + a[i - W] + a[i + W]) / 2 - b[i]) * 0.975;
-      b[i] = v; e += v < 0 ? -v : v;
+    ctx.clearRect(0, 0, innerWidth, innerHeight);
+    ctx.fillStyle = ctx.strokeStyle = '#fff';
+    ctx.shadowColor = 'rgba(255,255,255,.6)'; ctx.shadowBlur = 4;
+    flakes = flakes.filter(f => f.age < f.life && f.y < innerHeight + 20);
+    for (const f of flakes) {
+      f.age++; f.sway += f.swaySpeed; f.rot += f.spin;
+      f.y += f.vy; f.x += Math.sin(f.sway) * .35;
+      const fadeIn = Math.min(1, f.age / 20), fadeOut = Math.min(1, (f.life - f.age) / 60);
+      crystal(f, .85 * fadeIn * fadeOut);
     }
-    [a, b] = [b, a];
-    // light the slopes: white where a wave faces up-left, a soft shadow where it faces away
-    const d = img.data;
-    for (let y = 1; y < H - 1; y++) for (let x = 1, i = y * W + 1; x < W - 1; x++, i++) {
-      const s = (a[i - 1] - a[i + 1]) + (a[i - W] - a[i + W]), k = i * 4;
-      const al = Math.min(170, Math.abs(s) * 14);
-      if (s > 0) { d[k] = 255; d[k + 1] = 255; d[k + 2] = 255; } else { d[k] = 0; d[k + 1] = 0; d[k + 2] = 0; }
-      d[k + 3] = al;
-    }
-    ctx.putImageData(img, 0, 0);
-    energy = e / (W * H);
-    if (energy > 0.002 && !document.hidden) requestAnimationFrame(tick);
-    else { running = false; a.fill(0); b.fill(0); ctx.clearRect(0, 0, W, H); }
+    if (flakes.length && !document.hidden) requestAnimationFrame(tick);
+    else { running = false; flakes = []; ctx.clearRect(0, 0, innerWidth, innerHeight); }
   }
 
   addEventListener('pointermove', e => {
-    const p = { x: e.clientX, y: e.clientY };
-    if (last) {                                   // fill in the path so a fast move still leaves a trail
-      const n = Math.min(8, Math.ceil(Math.hypot(p.x - last.x, p.y - last.y) / (S * 3)));
-      for (let j = 1; j <= n; j++) drop(last.x + (p.x - last.x) * j / n, last.y + (p.y - last.y) * j / n, 3, 4);
-    } else drop(p.x, p.y, 3, 4);
-    last = p;
+    const now = performance.now(); if (now - lastSpawn < 45) return;   // a light sprinkle, not a blizzard
+    lastSpawn = now; spawn(e.clientX, e.clientY, 1);
   }, { passive: true });
-  addEventListener('pointerdown', e => drop(e.clientX, e.clientY, 6, 20), { passive: true });   // a tap makes a bigger ring
-  document.addEventListener('pointerleave', () => { last = null; });
+  addEventListener('pointerdown', e => spawn(e.clientX, e.clientY, 6), { passive: true });   // a click shakes loose a few more
   addEventListener('resize', size);
   size();
 }
