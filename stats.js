@@ -18,6 +18,7 @@ export const SETUPS = [
   ['RBS (SBR)', /\brbs\b|\bsbr\b/],
 ];
 export const TYPES = ['Type 1', 'Type 2', 'Type 3', 'Type 4'];
+export const FIBS = ['Between 0.5 - 0.618', 'Between 0.71 - 0.79', 'Deep Discount', 'Major Liquidity'];   // the Fib Level buttons
 
 const TF_RE = /(?<![a-z0-9])(h1|1h|h4|4h|m15|15m|m5|5m)(?![a-z0-9])/g;
 const TF_OF = { h1: 'H1', '1h': 'H1', h4: 'H4', '4h': 'H4', m15: 'M15', '15m': 'M15', m5: 'M5', '5m': 'M5' };
@@ -52,10 +53,12 @@ export function summarize(trades) {
   const day = Object.fromEntries(WEEK.map(k => [k, box()]));
   const setup = Object.fromEntries(SETUPS.map(([k]) => [k, { all: box(), ...Object.fromEntries(TFS.map(tf => [tf, box()])) }]));
   const engulf = Object.fromEntries(TYPES.map(k => [k, { all: box(), ...Object.fromEntries(TFS.map(tf => [tf, box()])) }]));
+  const fib = Object.fromEntries(FIBS.map(k => [k, box()]));   // older values (None, a typed level) are not counted here
   const unmatched = [];
   for (const t of trades) {
     add(all, t);
     if (session[t.session]) add(session[t.session], t);
+    if (fib[t.fib]) add(fib[t.fib], t);
     if (t.day) add(day[t.day] ||= box(), t);   // a weekend day only shows if a trade has one
     const su = setupsOf(t.reason);
     su.forEach(([tf, name]) => add(setup[name][tf], t));
@@ -64,5 +67,5 @@ export function summarize(trades) {
     const e = engulfOf(t.entry);
     if (e) { add(engulf[e.type].all, t); if (e.tf) add(engulf[e.type][e.tf], t); }
   }
-  return { all, session, day, setup, engulf, unmatched };
+  return { all, session, day, fib, setup, engulf, unmatched };
 }

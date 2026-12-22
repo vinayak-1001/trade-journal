@@ -2,7 +2,7 @@
    ("Live Journal"). Each has the same pages as the Word backup for its part (summary first, then every month and
    trade with its screenshots), plus that part's backup data attached inside as "trade-journal-backup.json", so
    readBackupPdf() can bring its trades and screenshots back. pdf-lib is loaded only when it is needed. */
-import { summarize, winRate, bestOf, TFS, SESSIONS, SETUPS, TYPES } from './stats.js?v=2';
+import { summarize, winRate, bestOf, TFS, SESSIONS, SETUPS, TYPES, FIBS } from './stats.js?v=3';
 const PDFLIB = 'https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/+esm';
 const ATTACH = 'trade-journal-backup.json';
 const PART = { Backtest: { title: 'Backtest Journal', file: 'backtest' }, Journal: { title: 'Live Journal', file: 'live' } };
@@ -114,6 +114,9 @@ async function makePdf(lib, { m, folders, trades, getShots, who, h, step }) {
     const leftEnd = y; y = top;
     head(['Day', 'Trades', 'TP', 'SL', 'Win Rate'], WS, xR); plain(days, sum.day, WS, xR);
     y = Math.min(y, leftEnd);
+    // Fib Level win rate, one row per Fib button
+    const WF = [TW * .32, TW * .17, TW * .17, TW * .17, TW * .17];
+    h3('Fib Level'); head(['Fib Level', 'Trades', 'TP', 'SL', 'Win Rate'], WF); plain(FIBS, sum.fib, WF, M);
     // setups: every timeframe, then Overall (each trade counted once per setup)
     const W6 = [TW * .24, TW * .15, TW * .15, TW * .15, TW * .15, TW * .16];
     h3('Setup', 'read from Reason · each box: trades · TP-SL, then win rate · Overall counts each trade once');

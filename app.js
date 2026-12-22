@@ -1,6 +1,6 @@
 /* Trade Journal — month-wise pages. Data is saved online in the signed-in user's account (see cloud.js), screenshots included. */
 import { onUser, login, logout, store, getShots, putTrade, delTrade } from './cloud.js';
-import { downloadWord, readBackupWord } from './word.js?v=12';
+import { downloadWord, readBackupWord } from './word.js?v=13';
 const TF = ['1D', 'H4', 'H1', 'M15'];
 const BIAS = ['Bullish', 'Bearish'];
 // line icons (lucide, 16px, 1.5 stroke) used in buttons the script writes
@@ -128,8 +128,9 @@ document.addEventListener('click', e => {
   if (k === 'fib') showFibOther();
 });
 
-// Fib Level: preset ranges, None, or Other (type your own)
-const FIB_PRESETS = ['Between 0.5 - 0.618', 'Between 0.71 - 0.79', 'None'];
+// Fib Level: two ranges, Deep Discount or Major Liquidity. An older saved value (None, a typed level)
+// is kept in the hidden field and saved again as it is, unless a button is picked.
+const FIB_PRESETS = ['Between 0.5 - 0.618', 'Between 0.71 - 0.79', 'Deep Discount', 'Major Liquidity'];
 function showFibOther() {
   const on = getSeg('fib') === 'Other', inp = $('#form').fibOther;
   inp.classList.toggle('hidden', !on);
@@ -137,13 +138,12 @@ function showFibOther() {
 }
 function setFib(v) {
   const preset = FIB_PRESETS.includes(v);
-  setSeg('fib', !v ? '' : preset ? v : 'Other');
+  setSeg('fib', preset ? v : '');
   $('#form').fibOther.value = v && !preset ? v : '';
-  $('#form').fibOther.classList.toggle('hidden', !v || preset);
+  $('#form').fibOther.classList.add('hidden');
 }
 function getFib() {
-  const v = getSeg('fib');
-  return v === 'Other' ? $('#form').fibOther.value.trim() : v;
+  return getSeg('fib') || $('#form').fibOther.value.trim();
 }
 
 // ---------- create month page ----------
@@ -210,6 +210,7 @@ async function openForm(t) {
   f.date.max = fo.month + '-' + new Date(+fo.month.slice(0, 4), +fo.month.slice(5), 0).getDate();
   f.time.value = t?.time || '';
   ['reason', 'entry', 'rrMin', 'rrMax', 'note'].forEach(k => f[k].value = t?.[k] || '');
+  setLevels(f.reason.value);
   setFib(t?.fib || '');
   setSeg('session', t?.session || '');
   setSeg('result', t?.result || '');
@@ -222,6 +223,38 @@ async function openForm(t) {
   $('#formModal').classList.add('open');
   $('#formModal').scrollTop = 0;
 }
+// ---------- Reason as levels: L1, then "Add level" for a combination (L1, L2, L3...) ----------
+// Each level is a timeframe and its text. They are saved in Reason as one line, e.g. "M15 TJL2, H1 TJL2, M5 CHOCH QML",
+// which the win-rate summary already reads. An older Reason that is not written that way stays as it is, in L1.
+const LVL_TF = ['M5', 'M15', 'M30', 'H1', 'H4', '1D'];
+const LVL_ALIAS = { m5: 'M5', '5m': 'M5', m15: 'M15', '15m': 'M15', m30: 'M30', '30m': 'M30', h1: 'H1', '1h': 'H1', h4: 'H4', '4h': 'H4', '1d': '1D', d1: '1D', d: '1D', daily: '1D' };
+const LVL_RE = /^(?:level\s+)?(m5|5m|m15|15m|m30|30m|h1|1h|h4|4h|1d|d1|d|daily)\s+(\S.*)$/i;
+function levelRow(tf = '', text = '') {
+  const row = document.createElement('div'); row.className = 'lvl';
+  row.innerHTML = `<span class="lvl__no"></span><select aria-label="Timeframe"><option value="">Timeframe</option>${LVL_TF.map(k => `<option>${k}</option>`).join('')}</select>`
+    + `<input aria-label="Level" placeholder="e.g. TJL2" autocomplete="off"><button type="button" class="lvl__del" aria-label="Remove level">${SVG}<path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/></svg></button>`;
+  row.querySelector('select').value = tf; row.querySelector('input').value = text;
+  $('#levels').append(row);
+}
+function levelsChanged() {
+  const rows = $$('#levels .lvl');
+  rows.forEach((r, i) => { r.querySelector('.lvl__no').textContent = 'L' + (i + 1); r.querySelector('.lvl__del').hidden = rows.length < 2; });
+  $('#lvlTitle').textContent = rows.length > 1 ? 'Combination of levels' : 'Level';
+  $('#form').reason.value = rows.map(r => [r.querySelector('select').value, r.querySelector('input').value.trim()].filter(Boolean).join(' ')).filter(Boolean).join(', ');
+}
+function setLevels(reason) {
+  $('#levels').innerHTML = '';
+  const parts = String(reason || '').split(/\s*,\s*/).filter(Boolean), m = parts.map(p => p.match(LVL_RE));
+  if (parts.length && m.every(Boolean)) m.forEach(x => levelRow(LVL_ALIAS[x[1].toLowerCase()], x[2].trim()));
+  else levelRow('', String(reason || ''));   // empty, or an older Reason kept exactly as it was
+  levelsChanged();
+  $('#form').reason.value = reason || '';   // nothing changes until a level is edited
+}
+$('#addLevel').addEventListener('click', () => { levelRow(); levelsChanged(); $$('#levels .lvl').at(-1).querySelector('select').focus(); });
+$('#levels').addEventListener('input', levelsChanged);
+$('#levels').addEventListener('change', levelsChanged);
+$('#levels').addEventListener('click', e => { const d = e.target.closest('.lvl__del'); if (d) { d.closest('.lvl').remove(); levelsChanged(); } });
+
 function updateDay() { const v = $('#form').date.value; $('#form').day.value = v ? DAYS[new Date(v + 'T12:00:00').getDay()] : ''; }
 $('#form').date.addEventListener('input', updateDay);
 $('#form').date.addEventListener('change', updateDay);   // some browsers only send change from the date picker
@@ -429,7 +462,7 @@ async function makeBackup(kind) {
       onProgress: (i, n) => { b.textContent = `Backup ${i}/${n}…`; },
     };
     if (kind === 'pdf') {
-      const f = folder(); if (!f) { toast('Open a month page first'); return; }   const made = await (await import('./pdf.js?v=5')).downloadPdf({ ...opts, folders: [f], trades: trades.filter(t => t.folder === f.id), name: monthName(f.month) });   // only the month on screen, file named after it, e.g. "December 2025.pdf"
+      const f = folder(); if (!f) { toast('Open a month page first'); return; }   const made = await (await import('./pdf.js?v=6')).downloadPdf({ ...opts, folders: [f], trades: trades.filter(t => t.folder === f.id), name: monthName(f.month) });   // only the month on screen, file named after it, e.g. "December 2025.pdf"
       toast(`${made[0] || monthName(f.month)} PDF downloaded`);
     } else {
       await downloadWord({ ...opts, backup: true });
@@ -448,7 +481,7 @@ $('#importFile').addEventListener('change', async e => {
     const head = new TextDecoder().decode(await file.slice(0, 5).arrayBuffer());
     // a backup Word file (.docx is a zip: starts with "PK"), a backup PDF (starts with "%PDF"), or an older .json backup
     const data = head.startsWith('PK') ? await readBackupWord(file)
-      : head.startsWith('%PDF') ? await (await import('./pdf.js?v=5')).readBackupPdf(file)
+      : head.startsWith('%PDF') ? await (await import('./pdf.js?v=6')).readBackupPdf(file)
       : JSON.parse(await file.text());
     const tl = Array.isArray(data) ? data : data.trades;
     if (!Array.isArray(tl)) throw new Error('bad file');

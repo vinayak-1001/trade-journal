@@ -7,7 +7,7 @@
    (Word keeps these parts when the file is opened and saved). Screenshots are stored only once, as the
    document's own pictures; the data says which picture belongs to which trade (by picture order), so
    readBackupWord() can bring every trade and its exact screenshots back. */
-import { summarize, winRate, bestOf, TFS, SESSIONS, SETUPS, TYPES } from './stats.js?v=2';
+import { summarize, winRate, bestOf, TFS, SESSIONS, SETUPS, TYPES, FIBS } from './stats.js?v=3';
 const DOCX = 'https://cdn.jsdelivr.net/npm/docx@9.5.1/+esm';
 const JSZIP = 'https://cdn.jsdelivr.net/npm/jszip@3.10.1/+esm';
 const NS = 'urn:trade-journal:backup';
@@ -81,6 +81,7 @@ export async function downloadWord({ folders, trades, getShots, who, h, onProgre
       { runs: [txt(winRate(a) === null ? '—' : winRate(a) + '%', { bold: true, size: 28 })] }, { runs: [txt(open, { size: 28, color: MUTED })] }]], Array(5).fill(Math.floor(TEXT_W / 5))));
     body.push(sHead('Session'), sTable(['Session', 'Trades', 'TP', 'SL', 'Win Rate'], plainRows(SESSIONS, sum.session), W5));
     body.push(sHead('Day'), sTable(['Day', 'Trades', 'TP', 'SL', 'Win Rate'], plainRows(Object.keys(sum.day), sum.day), W5));
+    body.push(sHead('Fib Level'), sTable(['Fib Level', 'Trades', 'TP', 'SL', 'Win Rate'], plainRows(FIBS, sum.fib), W5));   // one row per Fib button
     const W6 = [Math.round(TEXT_W * .24), ...Array(4).fill(Math.round(TEXT_W * .15)), Math.round(TEXT_W * .16)];
     const bestSetup = bestOf(SETUPS.map(([n]) => sum.setup[n].all));
     const setupRows = SETUPS.map(([n]) => { const fill = sum.setup[n].all === bestSetup ? BEST : null;
