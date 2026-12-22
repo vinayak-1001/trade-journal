@@ -1,6 +1,7 @@
 /* Trade Journal — month-wise pages. Data is saved online in the signed-in user's account (see cloud.js), screenshots included. */
 import { onUser, login, logout, store, getShots, putTrade, delTrade } from './cloud.js';
-import { downloadWord, readBackupWord } from './word.js?v=14';
+import { downloadWord, readBackupWord } from './word.js?v=15';
+import { resultsOf, entryNames, overall } from './stats.js?v=5';
 const TF = ['1D', 'H4', 'H1', 'M15'];
 const BIAS = ['Bullish', 'Bearish'];
 // line icons (lucide, 16px, 1.5 stroke) used in buttons the script writes
@@ -40,6 +41,8 @@ const fmtDate = d => d ? d.split('-').reverse().join('-') : '';
 const fmtTime = t => { if (!t) return ''; let [h, m] = t.split(':').map(Number); const ap = h >= 12 ? 'PM' : 'AM'; h = h % 12 || 12; return `${h}.${String(m).padStart(2, '0')} ${ap}`; };
 const monthName = ym => { const [y, m] = ym.split('-'); return `${MONTHS[+m - 1]} ${y}`; };
 const rrNum = s => { const m = String(s || '').match(/([\d.]+)\s*$/); return m ? parseFloat(m[1]) : NaN; };
+// "TP", or one per entry: "M30 TP" "M15 SL"
+const pills = t => resultsOf(t).map(x => `<span class="pill ${esc(x.result)}">${esc([x.name, x.result || '—'].filter(Boolean).join(' '))}</span>`).join('');
 const folder = () => folders.find(f => f.id === current);
 const setCurrent = id => { current = id; id ? localStorage.setItem('tj-folder', id) : localStorage.removeItem('tj-folder'); };
 
@@ -98,7 +101,7 @@ function render() {
     <article class="card" data-id="${t.id}">
       <div class="card__img" style="${t.thumb ? `background-image:url(${t.thumb})` : ''}">${shotCount(t) ? '' : 'No screenshot'}<span class="card__no">#${esc(t.no)}</span>${shotCount(t) > 1 ? `<span class="card__count">${ICON.images}${shotCount(t)}</span>` : ''}</div>
       <div class="card__body">
-        <div class="card__row"><span class="card__date">${fmtDate(t.date)} · ${esc(t.day?.slice(0, 3))} · ${fmtTime(t.time)}</span><span class="pill ${esc(t.result)}">${esc(t.result || '—')}</span></div>
+        <div class="card__row"><span class="card__date">${fmtDate(t.date)} · ${esc(t.day?.slice(0, 3))} · ${fmtTime(t.time)}</span><span class="pills">${pills(t)}</span></div>
         <div class="card__reason">${esc(t.reason) || '<i style="opacity:.5">No reason added</i>'}</div>
         <div class="card__row">
           <div class="tags">${t.session ? `<span class="tag">${esc(t.session)}</span>` : ''}${t.rrMax ? `<span class="tag">RR ${esc(t.rrMax)}</span>` : ''}</div>
@@ -126,6 +129,7 @@ document.addEventListener('click', e => {
   b.parentElement.querySelectorAll('button').forEach(x => x.classList.remove('on'));
   if (!on || k === 'fmode') b.classList.add('on');   // click again to clear (except type)
   if (k === 'fib') showFibOther();
+  if (k.startsWith('res-')) resultRows()[+k.slice(4)].dataset.res = getSeg(k);   // each entry row remembers its own result
 });
 
 // Fib Level: two ranges, Deep Discount or Major Liquidity. An older saved value (None, a typed level)
@@ -211,10 +215,9 @@ async function openForm(t) {
   f.time.value = t?.time || '';
   ['reason', 'entry', 'rrMin', 'rrMax', 'note'].forEach(k => f[k].value = t?.[k] || '');
   setLevels(f.reason.value);
-  setEntries(f.entry.value);
+  setEntries(f.entry.value, t);
   setFib(t?.fib || '');
   setSeg('session', t?.session || '');
-  setSeg('result', t?.result || '');
   TF.forEach(k => setSeg('bias-' + k, t ? biasOf(t, k) : ''));
   $$('#form .missing').forEach(el => el.classList.remove('missing'));
   if (t?.day) f.day.value = t.day; else updateDay();   // a new trade gets the day of its date; it can still be changed by hand
@@ -278,14 +281,31 @@ function entriesChanged() {
     return ty ? [tf, 'Engulfing ' + ty].filter(Boolean).join(' ') : ''; }).filter(Boolean).join(', ');
   $('#form').entry.value = v || entryOld;   // nothing picked yet: an older Entry stays as it was
   $('#entryOld').hidden = !entryOld || !!v;
+  renderResults();
 }
-function setEntries(entry) {
+// Result: one TP / SL choice; with several entries, one per entry, named after its timeframe (M30 TP, M15 TP)
+const entType = r => r.querySelector('.ent__type').value, entTf = r => r.querySelector('.ent__tf').value;
+function resultRows() {   // the entry rows that get a result: the filled ones, or the first when none is filled
+  const rows = $$('#entries .lvl'), used = rows.filter(r => entType(r) || entTf(r));
+  return used.length ? used : rows.slice(0, 1);
+}
+function renderResults() {
+  const rows = resultRows(), many = rows.length > 1, names = many ? entryNames(rows.map(entTf)) : [''];
+  $('#resTitle').textContent = many ? 'Results' : 'Result';
+  $('#results').innerHTML = rows.map((r, i) => `<div class="res"><div class="seg" data-k="res-${i}">`
+    + ['TP', 'SL'].map(v => `<button type="button" data-v="${v}">${[names[i], v].filter(Boolean).join(' ')}</button>`).join('') + '</div></div>').join('');
+  rows.forEach((r, i) => setSeg('res-' + i, r.dataset.res || ''));
+}
+function setEntries(entry, t) {
   $('#entries').innerHTML = '';
   const parts = String(entry || '').split(/\s*,\s*/).filter(Boolean), m = parts.map(p => p.trim().match(ENT_RE));
   entryOld = '';
   if (parts.length && m.every(Boolean)) m.forEach(x => entryRow('Type ' + x[2], LVL_ALIAS[(x[1] || x[3] || '').toLowerCase()] || ''));
   else { entryRow(); entryOld = String(entry || ''); }
   $('#entryOld').textContent = 'Saved entry: ' + entryOld;
+  // saved results go back to their entries; a trade saved with several entries but one result asks for each one
+  const rows = $$('#entries .lvl');
+  rows.forEach((r, i) => { r.dataset.res = rows.length > 1 ? t?.results?.[i] || '' : t?.result || ''; });
   entriesChanged();
   $('#form').entry.value = entry || '';   // nothing changes until an entry is edited
 }
@@ -334,8 +354,10 @@ function missingFields() {
   need(f.time.value, 'Time', box('time'));
   need(getSeg('session'), 'Session', seg('session'));
   need(f.reason.value.trim(), 'Reason', box('reason'));
-  need(getSeg('result'), 'Result', seg('result'));
   need(f.entry.value.trim(), 'Entry', box('entry'));
+  const rr = resultRows(), names = rr.length > 1 ? entryNames(rr.map(entTf)) : [''];
+  if (rr.length > 1) need(rr.every(entType), 'Engulfing type', box('entry'));
+  rr.forEach((r, i) => need(r.dataset.res, [names[i], 'Result'].filter(Boolean).join(' '), $$('#results .res')[i]));
   need(f.rrMin.value.trim(), 'Risk Reward Minimum', box('rrMin'));
   need(f.rrMax.value.trim(), 'Risk Reward Maximum', box('rrMax'));
   need(getFib(), getSeg('fib') === 'Other' ? 'Fib Level (type it)' : 'Fib Level', seg('fib'));
@@ -359,13 +381,14 @@ $('#form').addEventListener('submit', async e => {
     toast('Fill these first: ' + miss.map(m => m.label).join(', '), 5000);
     return;
   }
+  const results = resultRows().map(r => r.dataset.res);
   const f = e.target, fo = editing ? folders.find(x => x.id === editing.folder) : folder();
   const t = {
     id: editing?.id || uid(),
     created: editing?.created || Date.now(),
     folder: fo.id, mode: fo.mode,
     no: +f.no.value, date: f.date.value, day: f.day.value, time: f.time.value,
-    session: getSeg('session'), result: getSeg('result'),
+    session: getSeg('session'), result: overall(results), ...(results.length > 1 ? { results } : {}),   // results: one per entry
     reason: f.reason.value.trim(), entry: f.entry.value.trim(),
     rrMin: f.rrMin.value.trim(), rrMax: f.rrMax.value.trim(), fib: getFib(),
     note: f.note.value.trim(),   // optional: an empty note never blocks saving
@@ -440,7 +463,7 @@ async function openView(t) {
     ${srcs.map((u, i) => `<div class="shot" data-i="${i}"><img src="${u}" alt="trade screenshot ${i + 1}">${srcs.length > 1 ? `<span class="shot__n">${i + 1} / ${srcs.length}</span>` : ''}</div>`).join('')}
     <dl>
       <dt>Reason</dt><dd>${esc(t.reason) || '—'}</dd>
-      <dt>Result</dt><dd><span class="pill ${esc(t.result)}">${esc(t.result) || '—'}</span></dd>
+      <dt>Result</dt><dd><span class="pills">${pills(t)}</span></dd>
       <dt>Entry</dt><dd>${esc(t.entry) || '—'}</dd>
       <dt>Risk Reward</dt><dd>Minimum - ${esc(t.rrMin) || '—'} &nbsp;&amp;&nbsp; Maximum - ${esc(t.rrMax) || '—'}</dd>
       <dt>Fib Level</dt><dd>${esc(t.fib) || '—'}</dd>
@@ -500,7 +523,7 @@ async function makeBackup(kind) {
       onProgress: (i, n) => { b.textContent = `Backup ${i}/${n}…`; },
     };
     if (kind === 'pdf') {
-      const f = folder(); if (!f) { toast('Open a month page first'); return; }   const made = await (await import('./pdf.js?v=7')).downloadPdf({ ...opts, folders: [f], trades: trades.filter(t => t.folder === f.id), name: monthName(f.month) });   // only the month on screen, file named after it, e.g. "December 2025.pdf"
+      const f = folder(); if (!f) { toast('Open a month page first'); return; }   const made = await (await import('./pdf.js?v=8')).downloadPdf({ ...opts, folders: [f], trades: trades.filter(t => t.folder === f.id), name: monthName(f.month) });   // only the month on screen, file named after it, e.g. "December 2025.pdf"
       toast(`${made[0] || monthName(f.month)} PDF downloaded`);
     } else {
       await downloadWord({ ...opts, backup: true });
@@ -519,7 +542,7 @@ $('#importFile').addEventListener('change', async e => {
     const head = new TextDecoder().decode(await file.slice(0, 5).arrayBuffer());
     // a backup Word file (.docx is a zip: starts with "PK"), a backup PDF (starts with "%PDF"), or an older .json backup
     const data = head.startsWith('PK') ? await readBackupWord(file)
-      : head.startsWith('%PDF') ? await (await import('./pdf.js?v=7')).readBackupPdf(file)
+      : head.startsWith('%PDF') ? await (await import('./pdf.js?v=8')).readBackupPdf(file)
       : JSON.parse(await file.text());
     const tl = Array.isArray(data) ? data : data.trades;
     if (!Array.isArray(tl)) throw new Error('bad file');

@@ -41,6 +41,17 @@ export function engulfOf(entry) {
   return { tf: tf ? TF_OF[tf[1]] : '', type: 'Type ' + m[1] };
 }
 
+// Results of a trade: one per entry when it has several (t.results, in the order of Entry), else the single t.result.
+// Each is named after its entry's timeframe: "M30", "M15"; two entries on one timeframe become "M15 E1", "M15 E2".
+export const entryNames = tfs => tfs.map((tf, i) => !tf ? 'E' + (i + 1) : tfs.filter(x => x === tf).length > 1 ? `${tf} E${i + 1}` : tf);
+export function resultsOf(t) {
+  if (!(t.results?.length > 1)) return [{ name: '', result: t.result || '' }];
+  const parts = String(t.entry || '').split(','), names = entryNames(t.results.map((_, i) => (String(parts[i] || '').match(/\b(M5|M15|M30|H1|H4|1D)\b/) || [])[1] || ''));
+  return t.results.map((result, i) => ({ name: names[i], result }));
+}
+// the whole trade counts as TP when at least one entry hit TP, and as SL when every entry hit SL
+export const overall = results => results.includes('TP') ? 'TP' : results.length && results.every(r => r === 'SL') ? 'SL' : '';
+
 const box = () => ({ n: 0, tp: 0, sl: 0 });
 const add = (b, t) => { b.n++; if (t.result === 'TP') b.tp++; else if (t.result === 'SL') b.sl++; };
 export const winRate = b => b && b.tp + b.sl ? Math.round(b.tp / (b.tp + b.sl) * 100) : null;
@@ -64,6 +75,11 @@ export function summarize(trades) {
     su.forEach(([tf, name]) => add(setup[name][tf], t));
     new Set(su.map(([, name]) => name)).forEach(name => add(setup[name].all, t));   // Overall: each trade once per setup
     if (!su.length) unmatched.push(t);
+    if (t.results?.length > 1) {   // every entry has its own result, so each one is counted with it
+      String(t.entry || '').split(',').forEach((p, i) => { const e = engulfOf(p), one = { result: t.results[i] };
+        if (e) { add(engulf[e.type].all, one); if (e.tf) add(engulf[e.type][e.tf], one); } });
+      continue;
+    }
     const es = String(t.entry || '').split(',').map(engulfOf).filter(Boolean);   // one or more entries
     new Set(es.map(e => e.type)).forEach(type => add(engulf[type].all, t));
     new Set(es.filter(e => e.tf).map(e => e.type + '|' + e.tf)).forEach(k => { const [type, tf] = k.split('|'); if (engulf[type][tf]) add(engulf[type][tf], t); });

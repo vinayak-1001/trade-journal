@@ -131,8 +131,8 @@ button { cursor: pointer; }
 .seg button { flex: 1; border: 1px solid var(--line); background: rgba(255,255,255,.04); padding: 10px 8px; border-radius: 10px; font-size: 13px; color: var(--muted); min-width: 64px; }
 .seg button.on { color: var(--on-fill); border-color: var(--fill); background-color: var(--fill); font-weight: 700; }
 .seg button.on::before { content: '✓'; margin-right: 6px; font-weight: 800; }
-.seg[data-k="result"] button.on[data-v="TP"] { border-color: var(--tp); background: var(--tp-soft); color: var(--tp); }
-.seg[data-k="result"] button.on[data-v="SL"] { border-color: var(--sl); background: var(--sl-soft); color: var(--sl); }
+.seg[data-k^="res-"] button.on[data-v="TP"] { border-color: var(--tp); background: var(--tp-soft); color: var(--tp); }
+.seg[data-k^="res-"] button.on[data-v="SL"] { border-color: var(--sl); background: var(--sl-soft); color: var(--sl); }
 .seg button.on[data-v="Bullish"] { border-color: var(--tp); background: var(--tp-soft); color: var(--bull); }
 .seg button.on[data-v="Bearish"] { border-color: var(--sl); background: var(--sl-soft); color: var(--bear); }
 .bias-grid { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px 16px; }
@@ -750,3 +750,10 @@ body::before { background:
 #entries { display: grid; gap: 8px; }
 #entries .lvl { grid-template-columns: 44px 1fr 1fr 40px; }
 .ent__old { margin: 8px 0 0; font-size: 13px; color: var(--muted); }
+
+/* Results: one TP / SL line per entry; several result pills on a card */
+#results { display: grid; gap: 8px; }
+#results .seg button { flex: 1 1 0; }
+.pills { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
+dd .pills { justify-content: flex-start; }
+.pill { white-space: nowrap; }
