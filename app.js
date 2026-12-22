@@ -1,6 +1,6 @@
 /* Trade Journal — month-wise pages. Data is saved online in the signed-in user's account (see cloud.js), screenshots included. */
 import { onUser, login, logout, store, getShots, putTrade, delTrade } from './cloud.js';
-import { downloadWord, readBackupWord } from './word.js?v=13';
+import { downloadWord, readBackupWord } from './word.js?v=14';
 const TF = ['1D', 'H4', 'H1', 'M15'];
 const BIAS = ['Bullish', 'Bearish'];
 // line icons (lucide, 16px, 1.5 stroke) used in buttons the script writes
@@ -211,6 +211,7 @@ async function openForm(t) {
   f.time.value = t?.time || '';
   ['reason', 'entry', 'rrMin', 'rrMax', 'note'].forEach(k => f[k].value = t?.[k] || '');
   setLevels(f.reason.value);
+  setEntries(f.entry.value);
   setFib(t?.fib || '');
   setSeg('session', t?.session || '');
   setSeg('result', t?.result || '');
@@ -254,6 +255,43 @@ $('#addLevel').addEventListener('click', () => { levelRow(); levelsChanged(); $$
 $('#levels').addEventListener('input', levelsChanged);
 $('#levels').addEventListener('change', levelsChanged);
 $('#levels').addEventListener('click', e => { const d = e.target.closest('.lvl__del'); if (d) { d.closest('.lvl').remove(); levelsChanged(); } });
+
+// ---------- Entry: E1, then "Add entry" for more; each is an engulfing type (1-4) and its timeframe ----------
+// Saved in Entry as one line, e.g. "M15 Engulfing Type 2, M5 Engulfing Type 1", which the summary reads.
+// An older Entry written another way is kept as it is (shown under the rows) until an entry is picked.
+const ENT_TYPES = ['Type 1', 'Type 2', 'Type 3', 'Type 4'];
+const ENT_RE = /^(?:(m5|5m|m15|15m|m30|30m|h1|1h|h4|4h|1d|d1|d|daily)\s+)?engulfing\s+type\s*-?\s*([1-4])(?:\s+(m5|5m|m15|15m|m30|30m|h1|1h|h4|4h|1d|d1|d|daily))?$/i;
+let entryOld = '';
+function entryRow(type = '', tf = '') {
+  const row = document.createElement('div'); row.className = 'lvl';
+  row.innerHTML = `<span class="lvl__no"></span><select class="ent__type" aria-label="Engulfing type"><option value="">Engulfing type</option>${ENT_TYPES.map(k => `<option value="${k}">Engulfing ${k}</option>`).join('')}</select>`
+    + `<select class="ent__tf" aria-label="Timeframe"><option value="">Timeframe</option>${LVL_TF.map(k => `<option>${k}</option>`).join('')}</select>`
+    + `<button type="button" class="lvl__del" aria-label="Remove entry">${SVG}<path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/></svg></button>`;
+  row.querySelector('.ent__type').value = type; row.querySelector('.ent__tf').value = tf;
+  $('#entries').append(row);
+}
+function entriesChanged() {
+  const rows = $$('#entries .lvl');
+  rows.forEach((r, i) => { r.querySelector('.lvl__no').textContent = 'E' + (i + 1); r.querySelector('.lvl__del').hidden = rows.length < 2; });
+  $('#entTitle').textContent = rows.length > 1 ? 'Multiple entries' : 'Entry';
+  const v = rows.map(r => { const ty = r.querySelector('.ent__type').value, tf = r.querySelector('.ent__tf').value;
+    return ty ? [tf, 'Engulfing ' + ty].filter(Boolean).join(' ') : ''; }).filter(Boolean).join(', ');
+  $('#form').entry.value = v || entryOld;   // nothing picked yet: an older Entry stays as it was
+  $('#entryOld').hidden = !entryOld || !!v;
+}
+function setEntries(entry) {
+  $('#entries').innerHTML = '';
+  const parts = String(entry || '').split(/\s*,\s*/).filter(Boolean), m = parts.map(p => p.trim().match(ENT_RE));
+  entryOld = '';
+  if (parts.length && m.every(Boolean)) m.forEach(x => entryRow('Type ' + x[2], LVL_ALIAS[(x[1] || x[3] || '').toLowerCase()] || ''));
+  else { entryRow(); entryOld = String(entry || ''); }
+  $('#entryOld').textContent = 'Saved entry: ' + entryOld;
+  entriesChanged();
+  $('#form').entry.value = entry || '';   // nothing changes until an entry is edited
+}
+$('#addEntry').addEventListener('click', () => { entryRow(); entriesChanged(); $$('#entries .lvl').at(-1).querySelector('select').focus(); });
+$('#entries').addEventListener('change', entriesChanged);
+$('#entries').addEventListener('click', e => { const d = e.target.closest('.lvl__del'); if (d) { d.closest('.lvl').remove(); entriesChanged(); } });
 
 function updateDay() { const v = $('#form').date.value; $('#form').day.value = v ? DAYS[new Date(v + 'T12:00:00').getDay()] : ''; }
 $('#form').date.addEventListener('input', updateDay);
@@ -462,7 +500,7 @@ async function makeBackup(kind) {
       onProgress: (i, n) => { b.textContent = `Backup ${i}/${n}…`; },
     };
     if (kind === 'pdf') {
-      const f = folder(); if (!f) { toast('Open a month page first'); return; }   const made = await (await import('./pdf.js?v=6')).downloadPdf({ ...opts, folders: [f], trades: trades.filter(t => t.folder === f.id), name: monthName(f.month) });   // only the month on screen, file named after it, e.g. "December 2025.pdf"
+      const f = folder(); if (!f) { toast('Open a month page first'); return; }   const made = await (await import('./pdf.js?v=7')).downloadPdf({ ...opts, folders: [f], trades: trades.filter(t => t.folder === f.id), name: monthName(f.month) });   // only the month on screen, file named after it, e.g. "December 2025.pdf"
       toast(`${made[0] || monthName(f.month)} PDF downloaded`);
     } else {
       await downloadWord({ ...opts, backup: true });
@@ -481,7 +519,7 @@ $('#importFile').addEventListener('change', async e => {
     const head = new TextDecoder().decode(await file.slice(0, 5).arrayBuffer());
     // a backup Word file (.docx is a zip: starts with "PK"), a backup PDF (starts with "%PDF"), or an older .json backup
     const data = head.startsWith('PK') ? await readBackupWord(file)
-      : head.startsWith('%PDF') ? await (await import('./pdf.js?v=6')).readBackupPdf(file)
+      : head.startsWith('%PDF') ? await (await import('./pdf.js?v=7')).readBackupPdf(file)
       : JSON.parse(await file.text());
     const tl = Array.isArray(data) ? data : data.trades;
     if (!Array.isArray(tl)) throw new Error('bad file');

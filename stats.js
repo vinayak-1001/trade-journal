@@ -64,8 +64,9 @@ export function summarize(trades) {
     su.forEach(([tf, name]) => add(setup[name][tf], t));
     new Set(su.map(([, name]) => name)).forEach(name => add(setup[name].all, t));   // Overall: each trade once per setup
     if (!su.length) unmatched.push(t);
-    const e = engulfOf(t.entry);
-    if (e) { add(engulf[e.type].all, t); if (e.tf) add(engulf[e.type][e.tf], t); }
+    const es = String(t.entry || '').split(',').map(engulfOf).filter(Boolean);   // one or more entries
+    new Set(es.map(e => e.type)).forEach(type => add(engulf[type].all, t));
+    new Set(es.filter(e => e.tf).map(e => e.type + '|' + e.tf)).forEach(k => { const [type, tf] = k.split('|'); if (engulf[type][tf]) add(engulf[type][tf], t); });
   }
   return { all, session, day, fib, setup, engulf, unmatched };
 }

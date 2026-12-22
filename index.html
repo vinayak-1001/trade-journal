@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Trade Journal | Backtest &amp; Journal</title>
-<link rel="stylesheet" href="style.css?v=28">
+<link rel="stylesheet" href="style.css?v=29">
 </head>
 <body class="booting">
 <canvas id="waves" aria-hidden="true"></canvas>
@@ -143,7 +143,10 @@
       <div class="f c4"><label>Result</label>
         <div class="seg" data-k="result"><button type="button" data-v="TP">TP</button><button type="button" data-v="SL">SL</button></div>
       </div>
-      <div class="f c4"><label>Entry</label><input name="entry" placeholder="Engulfing Type 1, M15 Engulfing"></div>
+      <div class="f c4 lvls"><div class="lvls__head"><label id="entTitle">Entry</label><button type="button" class="btn btn--sm" id="addEntry"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg>Add entry</button></div>
+        <div id="entries"></div>
+        <p class="ent__old" id="entryOld" hidden></p>
+        <input name="entry" type="hidden"></div>
       <div class="f c2"><label>Risk Reward — Minimum</label><input name="rrMin" placeholder="1:2"></div>
       <div class="f c2"><label>Risk Reward — Maximum</label><input name="rrMax" placeholder="1:5"></div>
       <div class="f c4"><label>Fib Level</label>
@@ -177,7 +180,7 @@
 <div class="lightbox" id="lightbox"><img alt=""></div>
 <div class="toast" id="toast"></div>
 
-<script type="module" src="app.js?v=27"></script>
+<script type="module" src="app.js?v=28"></script>
 <script type="module" src="waves.js?v=3"></script>
 </body>
 </html>

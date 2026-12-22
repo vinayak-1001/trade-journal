@@ -745,3 +745,8 @@ body::before { background:
 .lvl__del[hidden] { visibility: hidden; display: grid; }
 .f .lvl select, .f .lvl input { height: 40px; padding-top: 0; padding-bottom: 0; }
 @media (max-width: 560px) { .lvl { grid-template-columns: 40px 104px 1fr 36px; gap: 6px; } }
+
+/* Entry rows: engulfing type and timeframe */
+#entries { display: grid; gap: 8px; }
+#entries .lvl { grid-template-columns: 44px 1fr 1fr 40px; }
+.ent__old { margin: 8px 0 0; font-size: 13px; color: var(--muted); }
