@@ -23,7 +23,7 @@ const attr = (tag, name) => (tag.match(new RegExp(`\\b${name}="([^"]*)"`)) || []
 const blipIds = xml => [...xml.matchAll(/<a:blip\b[^>]*?r:embed="([^"]+)"/g)].map(m => m[1]);   // pictures, in document order
 
 export async function downloadWord({ folders, trades, getShots, who, h, onProgress, backup = false }) {
-  const { Document, Packer, Paragraph, TextRun, ImageRun, HeadingLevel, Table, TableRow, TableCell, WidthType, BorderStyle, TableLayoutType, ShadingType } = await import(DOCX);
+  const { Document, Packer, Paragraph, TextRun, ImageRun, HeadingLevel, Table, TableRow, TableCell, WidthType, BorderStyle, TableLayoutType, ShadingType, AlignmentType } = await import(DOCX);
   const line = { style: BorderStyle.SINGLE, size: 4, color: 'D5DCE2' };
   const txt = (text, o = {}) => new TextRun({ text: String(text ?? ''), ...o });
   const lines = (s, o = {}) => String(s || '—').split(/\r?\n/).map((l, i) => new TextRun({ text: l, break: i ? 1 : 0, ...o }));   // keeps the user's line breaks
@@ -137,12 +137,15 @@ export async function downloadWord({ folders, trades, getShots, who, h, onProgre
       ]));
 
       // then the screenshots, each at full page width
-      const own = [];
-      for (const src of await getShots(t)) {
+      const own = [], srcs = await getShots(t);
+      // two or more screenshots share the room left under the details (about 540px), so the trade stays on one page
+      // at most two per page: the 3rd (and 5th...) starts a new page
+      const maxH = srcs.length > 1 ? Math.floor((t.note ? 480 : 540) / 2) - 16 : PIC_MAX_H;
+      for (const [k, src] of srcs.entries()) {
         let [w, ht] = await imgSize(src);
         if (!w) { own.push({ src }); continue; }   // not shown as a picture, but still kept in a backup
-        const s = Math.min(PIC_W / w, PIC_MAX_H / ht);   // full width; smaller only if a picture is very tall
-        body.push(new Paragraph({ spacing: { before: 200 }, children: [new ImageRun({ type: IMG_TYPE[mimeOf(src)] || 'jpg', data: bytes(src), transformation: { width: Math.round(w * s), height: Math.round(ht * s) } })] }));
+        const s = Math.min(PIC_W / w, maxH / ht);   // full width; smaller when it has to share the page or is very tall
+        body.push(new Paragraph({ alignment: AlignmentType.CENTER, pageBreakBefore: k > 0 && k % 2 === 0, spacing: { before: 200 }, children: [new ImageRun({ type: IMG_TYPE[mimeOf(src)] || 'jpg', data: bytes(src), transformation: { width: Math.round(w * s), height: Math.round(ht * s) } })] }));
         own.push({ i: imgs.length, type: mimeOf(src) }); imgs.push(src);
       }
       refs.set(t.id, own);

@@ -14,7 +14,7 @@ const SAFE = /[^\x20-\x7E\xA0-\xFF\u2013\u2014\u2018\u2019\u201C\u201D\u2022\u20
 const clean = s => String(s ?? '').replace(/\t/g, ' ').replace(/÷/g, '/').replace(SAFE, '?');
 
 // returns the titles of the files it downloaded, e.g. ['Backtest Journal', 'Live Journal']
-export async function downloadPdf({ folders, trades, getShots, who, h, onProgress }) {
+export async function downloadPdf({ folders, trades, getShots, who, h, onProgress, name }) {
   const lib = await import(PDFLIB);
   const modeOf = x => x.mode === 'Journal' ? 'Journal' : 'Backtest';
   const parts = ['Backtest', 'Journal'].map(m => ({ m, folders: folders.filter(f => modeOf(f) === m), trades: trades.filter(t => modeOf(t) === m) }))
@@ -26,7 +26,7 @@ export async function downloadPdf({ folders, trades, getShots, who, h, onProgres
     const blob = await makePdf(lib, { ...p, getShots, who, h, step });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
-    a.download = `trade-journal-${PART[p.m].file}-${new Date().toISOString().slice(0, 10)}.pdf`;
+    a.download = name ? `${name}.pdf` : `trade-journal-${PART[p.m].file}-${new Date().toISOString().slice(0, 10)}.pdf`;
     a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
     made.push(PART[p.m].title);
     await new Promise(r => setTimeout(r, 700));   // a short gap so the browser takes each download
@@ -155,12 +155,16 @@ async function makePdf(lib, { m, folders, trades, getShots, who, h, step }) {
         .forEach(([k, v, o]) => row([lab(k, LW), { lines: [L(v, o)], w: VW, pad: 5 }]));
       const srcs = await getShots(t);
       kept.set(t.id, srcs);
-      for (const src of srcs) {
+      // two screenshots share the room left under the details, so they stay on one page
+      // at most two per page: the 3rd (and 5th...) starts a new page
+      const maxH = srcs.length > 1 ? Math.max(140, (y - M - 28) / 2) : H - 2 * M - 10;
+      for (const [k, src] of srcs.entries()) {
         const img = await embed(pdf, src);
         if (!img) continue;
-        const s = Math.min(TW / img.width, (H - 2 * M - 10) / img.height), w = img.width * s, ht = img.height * s;
-        room(ht + 12); y -= 12;
-        page.drawImage(img, { x: M, y: y - ht, width: w, height: ht }); y -= ht;
+        const s = Math.min(TW / img.width, maxH / img.height), w = img.width * s, ht = img.height * s;
+        if (k > 0 && k % 2 === 0) newPage(); else room(ht + 12);
+        y -= 12;
+        page.drawImage(img, { x: M + (TW - w) / 2, y: y - ht, width: w, height: ht }); y -= ht;
       }
     }
   }
