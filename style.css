@@ -757,3 +757,8 @@ body::before { background:
 .pills { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
 dd .pills { justify-content: flex-start; }
 .pill { white-space: nowrap; }
+
+/* a single level or entry has no number (L1, E1) and no bin; both come with the second one */
+.lvl:only-child { grid-template-columns: 130px 1fr; }
+#entries .lvl:only-child { grid-template-columns: 1fr 1fr; }
+.lvl:only-child .lvl__no, .lvl:only-child .lvl__del { display: none; }
