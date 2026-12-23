@@ -14,8 +14,8 @@ export const SETUPS = [
   ['Level 3', /(?:level|lvl)\s*-?\s*3(?!\d)/],
   ['Level 4', /(?:level|lvl)\s*-?\s*4(?!\d)/],
   ['QML (A+)', /\bqml\b|(?<![a-z0-9])a\s*\+|\ba\s*plus\b/],
-  ['Double Bottom (DB)', /double\s*-?\s*bottom|\bdb\b/],
-  ['RBS (SBR)', /\brbs\b|\bsbr\b/],
+  ['Double Bottom / Top', /double\s*-?\s*(?:bottom|top)|\bdb\b|\bdt\b/],   // bottom and top are one level
+  ['RBS / SBR', /\brbs\b|\bsbr\b/],   // RBS and SBR are one level
 ];
 export const TYPES = ['Type 1', 'Type 2', 'Type 3', 'Type 4'];
 export const FIBS = ['Between 0.5 - 0.618', 'Between 0.71 - 0.79', 'Deep Discount', 'Major Liquidity'];   // the Fib Level buttons

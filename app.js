@@ -1,7 +1,7 @@
 /* Trade Journal — month-wise pages. Data is saved online in the signed-in user's account (see cloud.js), screenshots included. */
 import { onUser, login, logout, store, getShots, putTrade, delTrade } from './cloud.js';
-import { downloadWord, readBackupWord } from './word.js?v=15';
-import { resultsOf, entryNames, overall } from './stats.js?v=5';
+import { downloadWord, readBackupWord } from './word.js?v=16';
+import { resultsOf, entryNames, overall, SETUPS } from './stats.js?v=6';
 const TF = ['1D', 'H4', 'H1', 'M15'];
 const BIAS = ['Bullish', 'Bearish'];
 // line icons (lucide, 16px, 1.5 stroke) used in buttons the script writes
@@ -236,7 +236,9 @@ const LVL_RE = /^(?:level\s+)?(m5|5m|m15|15m|m30|30m|h1|1h|h4|4h|1d|d1|d|daily)\
 function levelRow(tf = '', text = '') {
   const row = document.createElement('div'); row.className = 'lvl';
   row.innerHTML = `<span class="lvl__no"></span><select aria-label="Timeframe"><option value="">Timeframe</option>${LVL_TF.map(k => `<option>${k}</option>`).join('')}</select>`
-    + `<input aria-label="Level" placeholder="e.g. TJL2" autocomplete="off"><button type="button" class="lvl__del" aria-label="Remove level">${SVG}<path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/></svg></button>`;
+    + `<div class="daypick lvlpick"><input aria-label="Level" placeholder="Choose or type" autocomplete="off"><button type="button" class="daypick__btn" aria-label="Choose level">▼</button>`
+    + `<div class="daypick__list">${SETUPS.map(([k]) => `<button type="button" data-lvl="${k}">${k}</button>`).join('')}</div></div>`
+    + `<button type="button" class="lvl__del" aria-label="Remove level">${SVG}<path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/></svg></button>`;
   row.querySelector('select').value = tf; row.querySelector('input').value = text;
   $('#levels').append(row);
 }
@@ -258,6 +260,17 @@ $('#addLevel').addEventListener('click', () => { levelRow(); levelsChanged(); $$
 $('#levels').addEventListener('input', levelsChanged);
 $('#levels').addEventListener('change', levelsChanged);
 $('#levels').addEventListener('click', e => { const d = e.target.closest('.lvl__del'); if (d) { d.closest('.lvl').remove(); levelsChanged(); } });
+// the list of levels opens from the box or its arrow; typing another name still works and closes the list
+const closeLevelLists = except => $$('#levels .lvlpick.open').forEach(p => { if (p !== except) p.classList.remove('open'); });
+$('#levels').addEventListener('click', e => {
+  const p = e.target.closest('.lvlpick'); if (!p) return;
+  const box = p.querySelector('input'), pick = e.target.closest('[data-lvl]');
+  if (pick) { box.value = pick.dataset.lvl; p.classList.remove('open'); levelsChanged(); return; }
+  p.classList.toggle('open', e.target === box || !p.classList.contains('open'));
+  p.querySelectorAll('[data-lvl]').forEach((b, i) => b.classList.toggle('on', SETUPS[i][1].test(box.value.toLowerCase())));
+});
+$('#levels').addEventListener('input', () => closeLevelLists());
+document.addEventListener('click', e => closeLevelLists(e.target.closest('.lvlpick')));
 
 // ---------- Entry: E1, then "Add entry" for more; each is an engulfing type (1-4) and its timeframe ----------
 // Saved in Entry as one line, e.g. "M15 Engulfing Type 2, M5 Engulfing Type 1", which the summary reads.
@@ -316,11 +329,28 @@ $('#entries').addEventListener('click', e => { const d = e.target.closest('.lvl_
 function updateDay() { const v = $('#form').date.value; $('#form').day.value = v ? DAYS[new Date(v + 'T12:00:00').getDay()] : ''; }
 $('#form').date.addEventListener('input', updateDay);
 $('#form').date.addEventListener('change', updateDay);   // some browsers only send change from the date picker
-$('#form').time.addEventListener('change', e => {   // keep time on 5-minute steps (10:23 -> 10:25)
-  const v = e.target.value; if (!v) return;
-  const m = Math.min(Math.round(v.split(':').reduce((h, x) => h * 60 + +x) / 5) * 5, 1435);   // never past 23:55
-  e.target.value = `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+// Time: type it in the box (1430, 14:30, 2:30 pm), or press the clock to scroll to it. Kept as 24-hour HH:MM on 5-minute steps (10:23 -> 10:25).
+function cleanTime(s) {
+  const m = s.trim().toLowerCase().match(/^(\d{1,2})[:. ]?(\d{2})?\s*(am|pm)?$/);
+  if (!m) return '';
+  let h = +m[1]; const min = +(m[2] || 0);
+  if (m[3] === 'pm' && h < 12) h += 12;
+  if (m[3] === 'am' && h === 12) h = 0;
+  if (h > 23 || min > 59) return '';
+  const t = Math.min(Math.round((h * 60 + min) / 5) * 5, 1435);   // never past 23:55
+  return `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`;
+}
+$('#form').time.addEventListener('change', e => {
+  const v = e.target.value.trim(); if (!v) return;
+  e.target.value = cleanTime(v);
+  if (!e.target.value) toast('Type the time like 14:30');
 });
+$('#timeBtn').addEventListener('click', () => {
+  const n = $('#timeNative');
+  n.value = cleanTime($('#form').time.value);
+  try { n.showPicker(); } catch { n.focus(); n.click(); }
+});
+$('#timeNative').addEventListener('input', e => { if (e.target.value) $('#form').time.value = cleanTime(e.target.value); });
 
 // Day: type a letter and the day fills in — M Monday, Tu Tuesday, W Wednesday, T (or Th) Thursday, F Friday.
 // Picking a date fills it too. The Monday–Friday list opens only from the arrow button.
@@ -523,7 +553,7 @@ async function makeBackup(kind) {
       onProgress: (i, n) => { b.textContent = `Backup ${i}/${n}…`; },
     };
     if (kind === 'pdf') {
-      const f = folder(); if (!f) { toast('Open a month page first'); return; }   const made = await (await import('./pdf.js?v=8')).downloadPdf({ ...opts, folders: [f], trades: trades.filter(t => t.folder === f.id), name: monthName(f.month) });   // only the month on screen, file named after it, e.g. "December 2025.pdf"
+      const f = folder(); if (!f) { toast('Open a month page first'); return; }   const made = await (await import('./pdf.js?v=10')).downloadPdf({ ...opts, folders: [f], trades: trades.filter(t => t.folder === f.id), name: monthName(f.month) });   // only the month on screen, file named after it, e.g. "December 2025.pdf"
       toast(`${made[0] || monthName(f.month)} PDF downloaded`);
     } else {
       await downloadWord({ ...opts, backup: true });
@@ -542,7 +572,7 @@ $('#importFile').addEventListener('change', async e => {
     const head = new TextDecoder().decode(await file.slice(0, 5).arrayBuffer());
     // a backup Word file (.docx is a zip: starts with "PK"), a backup PDF (starts with "%PDF"), or an older .json backup
     const data = head.startsWith('PK') ? await readBackupWord(file)
-      : head.startsWith('%PDF') ? await (await import('./pdf.js?v=8')).readBackupPdf(file)
+      : head.startsWith('%PDF') ? await (await import('./pdf.js?v=10')).readBackupPdf(file)
       : JSON.parse(await file.text());
     const tl = Array.isArray(data) ? data : data.trades;
     if (!Array.isArray(tl)) throw new Error('bad file');

@@ -2,7 +2,7 @@
    ("Live Journal"). Each has the same pages as the Word backup for its part (summary first, then every month and
    trade with its screenshots), plus that part's backup data attached inside as "trade-journal-backup.json", so
    readBackupPdf() can bring its trades and screenshots back. pdf-lib is loaded only when it is needed. */
-import { summarize, winRate, bestOf, TFS, SESSIONS, SETUPS, TYPES, FIBS, resultsOf } from './stats.js?v=5';
+import { summarize, winRate, bestOf, TFS, SESSIONS, SETUPS, TYPES, FIBS, resultsOf } from './stats.js?v=6';
 const PDFLIB = 'https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/+esm';
 const ATTACH = 'trade-journal-backup.json';
 const PART = { Backtest: { title: 'Backtest Journal', file: 'backtest' }, Journal: { title: 'Live Journal', file: 'live' } };
@@ -152,7 +152,7 @@ async function makePdf(lib, { m, folders, trades, getShots, who, h, step }) {
       row([lab('Trade No', LW), { lines: [L(t.no ?? '—', { font: F.b })], w: NW, pad: 5 }, lab('Date', DLW), { lines: [L(h.fmtDate(t.date) || '—')], w: DW, pad: 5 }, lab('Day', DYW), { lines: [L(t.day || '—')], w: DYV, pad: 5 }]);
       // one coloured line per result: "TP", or "M30 TP" and "M15 SL" when the trade has several entries
       const res = resultsOf(t).map(x => L([x.name, x.result || '—'].filter(Boolean).join(' '), { font: F.b, color: x.result === 'TP' ? C.tp : x.result === 'SL' ? C.sl : C.text }));
-      [['Time', h.fmtTime(t.time) || '—'], ['Session', t.session || '—'], ['Reason', t.reason || '—'], ['Entry', t.entry || '—'], ['Result', res],
+      [['Time', t.time || '—'], ['Session', t.session || '—'], ['Reason', t.reason || '—'], ['Entry', t.entry || '—'], ['Result', res],
         ['Risk Reward', `Minimum - ${t.rrMin || '—'}   &   Maximum - ${t.rrMax || '—'}`], ['Fib Level', t.fib || '—'],
         ['Bias', h.TF.map(k => `${k} ${['Bullish', 'Bearish'].includes(t.bias?.[k]) ? t.bias[k] : '—'}`).join('   ·   ')],
         ...(t.note ? [['Note', t.note]] : [])]
