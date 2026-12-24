@@ -828,3 +828,35 @@ body::before { background:
 .ask__skip input { width: 20px; height: 20px; accent-color: var(--fill); }
 .ask .form-foot { margin-top: 12px; flex-wrap: wrap; }
 .ask .btn { flex: 1 1 140px; justify-content: center; min-height: 44px; }
+
+/* ---------- Checked against the five videos' rules: readable small text, easy-to-tap buttons, a clear order on phones ---------- */
+.pill, .tag, .shot__n { font-size: 12px; }
+.folder__front { font-size: 11px; }
+.chip { min-height: 36px; }
+.side .tab { min-height: 40px; }
+.btn.user #userName { max-width: 110px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 600px) {
+  .top { gap: 14px; }
+  .top .actions { width: 100%; flex-wrap: nowrap; }             /* Backup, Restore and the name stay in one row */
+  .top .actions > * { min-width: 0; }
+  .top .actions .btn { padding: 8px 11px; }
+  .top .usermenu:last-child { margin-left: auto; }
+  .chip { min-height: 40px; padding: 8px 16px; }
+  .page-head > :last-child { width: 100%; }
+  #addBtn { order: -1; flex: 1; justify-content: center; }      /* New Trade first and widest, Delete Month after it */
+}
+
+/* ---------- Fonts from video 4: Poppins for headings and big numbers, Work Sans for everything you read ----------
+   Both come from Google Fonts (link in index.html). The "Trade Journal" logo keeps its own two fonts. */
+:root {
+  --head: 'Poppins', 'Helvetica Neue', Arial, sans-serif;
+  --helv: 'Poppins', 'Helvetica Neue', Arial, sans-serif;
+  --body: 'Work Sans', 'Helvetica Neue', Arial, sans-serif;
+  --mono: 'Work Sans', 'Helvetica Neue', Arial, sans-serif;
+}
+.brand { font-family: 'Montserrat', 'Helvetica Neue', sans-serif; }
+.page-title { font-weight: 700; letter-spacing: -.035em; line-height: 1.1; }
+.sheet h2, .empty h3 { font-weight: 600; font-size: 32px; line-height: 1.2; }
+.stat .v { font-weight: 600; font-size: 40px; }
+.tab b, .card__no, .card__date, .card__count, .shot__n, .pill, .stat .v, .detail .meta { font-variant-numeric: tabular-nums; }
+@media (max-width: 600px) { .page-title { font-size: 34px; } .sheet h2, .empty h3 { font-size: 26px; } .sheet h2 { padding-right: 44px; } .stat .v { font-size: 34px; } }

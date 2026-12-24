@@ -635,13 +635,14 @@ onUser(async u => {
   document.body.classList.remove('booting');
   document.body.classList.toggle('signed-in', !!u);
   closeAll();
+  scrollTo(0, 0);   // the home page scrolls; the journal starts at its top
   if (!u) { trades = []; folders = []; return; }
   $('#userPic').src = u.photoURL || '';
   $('#userPic').hidden = !u.photoURL;
   $('#userName').textContent = (u.displayName || u.email || '').split(' ')[0];
   try { await load(); } catch (e) { console.error(e); toast('Could not load your data. Check your internet and refresh the page.'); }
 });
-$('#loginBtn').onclick = () => login().catch(e => { console.error(e); toast('Login failed (' + (e.code || e.message) + ')'); });
+$$('[data-login]').forEach(b => b.onclick = () => login().catch(e => { console.error(e); toast('Login failed (' + (e.code || e.message) + ')'); }));
 const userMenu = open => {
   // on phones the name button can sit at the left edge: then the menu opens from its left side so it stays on screen
   if (open) $('#usermenu').classList.toggle('to-left', $('#userBtn').getBoundingClientRect().right < 190);
