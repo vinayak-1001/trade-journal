@@ -818,3 +818,13 @@ body::before { background:
   #levels .lvl:only-child { grid-template-columns: 1fr; }
   #levels .lvlpick { grid-column: 1 / -1; order: 3; }
 }
+
+/* ---------- "Cancel the trade?" question ---------- */
+.ask { position: fixed; inset: 0; margin: auto; width: min(420px, calc(100vw - 32px)); height: fit-content; max-height: calc(100vh - 32px); overflow: auto; padding: 24px; color: var(--text); background: var(--bg); }
+.ask::backdrop { background: rgba(0,0,0,.55); }
+.ask h2 { font-size: 24px; line-height: 1.2; letter-spacing: -.02em; margin-bottom: 8px; text-wrap: balance; }
+.ask p { color: var(--muted); line-height: 1.5; }
+.ask__skip { display: flex; align-items: center; gap: 12px; min-height: 44px; margin-top: 12px; cursor: pointer; }
+.ask__skip input { width: 20px; height: 20px; accent-color: var(--fill); }
+.ask .form-foot { margin-top: 12px; flex-wrap: wrap; }
+.ask .btn { flex: 1 1 140px; justify-content: center; min-height: 44px; }

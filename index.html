@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Trade Journal | Backtest &amp; Journal</title>
-<link rel="stylesheet" href="style.css?v=40">
+<link rel="stylesheet" href="style.css?v=41">
 </head>
 <body class="booting">
 <canvas id="waves" aria-hidden="true"></canvas>
@@ -176,6 +176,17 @@
   </div>
 </div>
 
+<!-- Asked when the trade form is cancelled -->
+<dialog class="sheet ask" id="cancelAsk" aria-labelledby="cancelAskTitle" aria-describedby="cancelAskText">
+  <h2 id="cancelAskTitle">Are you sure you want to cancel the trade?</h2>
+  <p id="cancelAskText"></p>
+  <label class="ask__skip"><input type="checkbox" id="cancelAskSkip">Don't show this again</label>
+  <div class="form-foot">
+    <button type="button" class="btn btn--gold" id="cancelAskNo" autofocus>Keep editing</button>
+    <button type="button" class="btn btn--danger" id="cancelAskYes">Yes, cancel</button>
+  </div>
+</dialog>
+
 <!-- Trade detail -->
 <div class="modal" id="viewModal">
   <div class="sheet detail" id="detail"></div>
@@ -184,7 +195,7 @@
 <div class="lightbox" id="lightbox"><img alt=""></div>
 <div class="toast" id="toast"></div>
 
-<script type="module" src="app.js?v=32"></script>
+<script type="module" src="app.js?v=33"></script>
 <script type="module" src="waves.js?v=3"></script>
 </body>
 </html>

@@ -532,10 +532,33 @@ async function openView(t) {
 function openLightbox(src) { $('#lightbox img').src = src; $('#lightbox').classList.add('open'); }
 $('#lightbox').addEventListener('click', () => $('#lightbox').classList.remove('open'));
 function closeAll() { $$('.modal').forEach(m => m.classList.remove('open')); }
-document.addEventListener('click', e => { if (e.target.closest('[data-close]') || e.target.classList.contains('modal')) closeAll(); });
+document.addEventListener('click', e => {
+  const close = e.target.closest('[data-close]');
+  if (e.target.closest('#formModal')) { if (close) cancelTrade(); return; }   // the trade form closes only from its own Cancel (or X), never from a click outside it
+  if (close || e.target.classList.contains('modal')) closeAll();
+});
+
+// Cancel on the trade form asks first. "Don't show this again" holds for the signed-in user until the page is refreshed.
+const askBox = $('#cancelAsk');
+let skipAskFor = null;   // uid of the user who ticked it; not saved anywhere, so a refresh brings the question back
+function cancelTrade() {
+  if ($('#form [type=submit]').disabled) return;   // already saving
+  if (me && skipAskFor === me.uid) { closeAll(); return; }
+  $('#cancelAskText').textContent = editing ? `Your changes to trade #${editing.no} will not be saved.` : 'What you filled in will not be saved.';
+  $('#cancelAskSkip').checked = false;
+  askBox.showModal();
+}
+const answerAsk = leave => {
+  if ($('#cancelAskSkip').checked) skipAskFor = me?.uid;
+  askBox.close();
+  if (leave) closeAll();
+};
+$('#cancelAskNo').onclick = () => answerAsk(false);
+$('#cancelAskYes').onclick = () => answerAsk(true);
 document.addEventListener('keydown', e => {
   if (e.key !== 'Escape') return;
-  if ($('#lightbox').classList.contains('open')) $('#lightbox').classList.remove('open'); else closeAll();
+  if ($('#lightbox').classList.contains('open')) $('#lightbox').classList.remove('open');
+  else if (!$('#formModal').classList.contains('open')) closeAll();   // Esc does not close the trade form either
 });
 
 // ---------- misc controls ----------
