@@ -847,16 +847,21 @@ body::before { background:
 }
 
 /* ---------- Fonts from video 4: Poppins for headings and big numbers, Work Sans for everything you read ----------
-   Both come from Google Fonts (link in index.html). The "Trade Journal" logo keeps its own two fonts. */
+   Both come from Google Fonts (link in index.html).  */
 :root {
   --head: 'Poppins', 'Helvetica Neue', Arial, sans-serif;
   --helv: 'Poppins', 'Helvetica Neue', Arial, sans-serif;
   --body: 'Work Sans', 'Helvetica Neue', Arial, sans-serif;
   --mono: 'Work Sans', 'Helvetica Neue', Arial, sans-serif;
 }
-.brand { font-family: 'Montserrat', 'Helvetica Neue', sans-serif; }
 .page-title { font-weight: 700; letter-spacing: -.035em; line-height: 1.1; }
 .sheet h2, .empty h3 { font-weight: 600; font-size: 32px; line-height: 1.2; }
 .stat .v { font-weight: 600; font-size: 40px; }
 .tab b, .card__no, .card__date, .card__count, .shot__n, .pill, .stat .v, .detail .meta { font-variant-numeric: tabular-nums; }
 @media (max-width: 600px) { .page-title { font-size: 34px; } .sheet h2, .empty h3 { font-size: 26px; } .sheet h2 { padding-right: 44px; } .stat .v { font-size: 34px; } }
+
+/* ---------- Logo: a candle that is also a bookmark, with the name in Space Grotesk ---------- */
+.brand { display: grid; grid-template-columns: auto auto; justify-content: start; align-items: center; column-gap: 14px; font-family: 'Space Grotesk', 'Helvetica Neue', sans-serif; font-weight: 700; font-size: 36px; letter-spacing: -.045em; white-space: nowrap; }
+.brand svg { width: 52px; height: 52px; grid-row: 1 / 3; }
+.brand small { margin-top: 5px; }
+@media (max-width: 600px) { .brand { font-size: 29px; column-gap: 12px; } .brand svg { width: 46px; height: 46px; } }
