@@ -770,48 +770,46 @@ dd .pills { justify-content: flex-start; }
 .timepick__btn { position: absolute; top: 0; right: 0; height: 100%; width: 40px; display: grid; place-items: center; border: 0; background: transparent; color: var(--muted); border-radius: 0 10px 10px 0; }
 .timepick__btn:hover { color: var(--accent-2); background: rgba(255,255,255,.06); }
 
-/* ===== Journal palette v5: built exactly like Backtest (near-black page, one soft light from the bottom centre,
-   see-through glass, one pale colour for buttons), but in wine where Backtest is navy blue.
-   TP green is the same as in Backtest; SL red is a little lighter so it reads on wine. ===== */
+/* ===== Journal palette v5, from the user's reference picture: #33BC65 green, #12DCEF cyan, #5DFFD9 mint, #070707 black,
+   #FFFFFF white. A green light crosses the page from the top right to the bottom left, the other two corners stay black.
+   Red stays only for SL. Backtest is untouched. ===== */
 :root.light {
-  --bg: #0f0509;
-  --text: #fbf1f3;
-  --muted: #e2bfc8;
-  --accent: #eec6cf;
-  --accent-2: #fbf1f3;
-  --fill: #eec6cf;           /* buttons and chosen options */
-  --on-fill: #2a0d17;
-  --hi: #b56f83;
-  --accent-soft: rgba(181,111,131,.26);
-  --tp: #3fcf8e; --tp-soft: rgba(63,207,142,.14); --bull: #3fcf8e;
-  --sl: #ff7384; --sl-soft: rgba(255,115,132,.17); --bear: #ff7384;
-  --panel: rgba(44,12,24,.36);
-  --panel-2: rgba(74,24,42,.58);
-  --sheet: rgba(32,10,18,.93);
-  --line: rgba(255,255,255,.12);
-  --line-2: rgba(255,255,255,.26);
-  --shadow: 0 10px 30px rgba(0,0,0,.35);
-  --glass-a: rgba(255,255,255,.07);
-  --glass-b: rgba(255,255,255,.012);
-  --glass-edge: rgba(255,255,255,.16);
-  --glass-drop: rgba(0,0,0,.4);
-  --glass-blur: blur(22px) saturate(185%);
-  --glass-glow: rgba(255,255,255,.05);
-  --rim-a: rgba(255,255,255,.32);
-  --rim-b: rgba(255,255,255,.03);
-  --rim-c: rgba(245,170,190,.16);
-  --glow-light: 214, 88, 122;
+  --bg: #070707;
+  --text: #ffffff;
+  --muted: #bccbc3;
+  --accent: #5dffd9;         /* small labels and Win Rate */
+  --accent-2: #ffffff;
+  --fill: #33bc65;           /* buttons and chosen options */
+  --on-fill: #070707;
+  --hi: #12dcef;             /* the open month, the box being typed in */
+  --accent-soft: rgba(51,188,101,.22);
+  --tp: #5fe08f; --tp-soft: rgba(95,224,143,.16); --bull: #5fe08f;
+  --sl: #ff9197; --sl-soft: rgba(255,145,151,.18); --bear: #ff9197;
+  --panel: rgba(9,20,14,.5);
+  --panel-2: rgba(30,54,41,.72);
+  --sheet: rgba(7,7,7,.92);
+  --line: rgba(255,255,255,.14);
+  --line-2: rgba(255,255,255,.3);
+  --shadow: 0 10px 30px rgba(0,0,0,.3);
+  --glass-a: rgba(255,255,255,.05);
+  --glass-b: rgba(255,255,255,.01);
+  --glass-edge: rgba(255,255,255,.18);
+  --glass-drop: rgba(3,10,6,.36);
+  --glass-blur: blur(22px) saturate(130%);
+  --glass-glow: rgba(255,255,255,.02);
+  --rim-a: rgba(255,255,255,.4);
+  --rim-b: rgba(255,255,255,.1);
+  --rim-c: rgba(255,255,255,.24);
+  --glow-light: 51, 188, 101;
 }
 body::before { background:
-    radial-gradient(38vw 26vh at 50% 100%, rgba(255,212,222,.34), transparent 70%),
-    radial-gradient(75vw 60vh at 50% 100%, rgba(158,34,72,.52), transparent 72%),
-    radial-gradient(60vw 45vh at 50% 0%, rgba(98,24,46,.22), transparent 70%),
-    linear-gradient(180deg, #0c0407 0%, #16070d 50%, #300d1a 100%); }
-.light .card__reason { color: #f3dde2; }
+    radial-gradient(75vw 80vh at 100% 0%, rgba(86,143,109,.85) 0%, rgba(74,135,98,.45) 40%, transparent 76%),
+    linear-gradient(to bottom right, #050409 0%, #08090c 14%, #1b2a23 29%, #315640 45%, #2e4f3c 54%, #1c2d24 66%, #0b0e0f 80%, #06050a 100%); }
+.light .card__reason { color: #ffffff; }
 .light .btn--gold { border-color: var(--fill); }
-.light .btn--gold:hover { background: var(--accent-2); border-color: var(--accent-2); }
-.light .page.on { border-color: var(--hi); background: var(--accent-soft); }
-.light .f input:focus, .light .f select:focus, .light .f textarea:focus { box-shadow: 0 0 0 3px rgba(181,111,131,.32); }
+.light .btn--gold:hover { background: #45cc76; border-color: #45cc76; }
+.light .page.on { border-color: var(--hi); background: var(--panel-2); }
+.light .f input:focus, .light .f select:focus, .light .f textarea:focus { box-shadow: 0 0 0 3px rgba(18,220,239,.24); }
 
 /* Level: a list of the known levels under the box (choose one, or type another name) */
 .lvlpick .daypick__list { left: auto; min-width: max(100%, 190px); }

@@ -340,6 +340,22 @@ function cleanTime(s) {
   const t = Math.min(Math.round((h * 60 + min) / 5) * 5, 1435);   // never past 23:55
   return `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`;
 }
+// While typing, only the digits are needed: the ":" comes by itself after the hour (1430 -> 14:30, 930 -> 09:30).
+function maskTime(v) {
+  if (/[a-z]/i.test(v)) return v;   // "2:30 pm" is left alone and read when the box is left
+  let d = v.replace(/\D/g, '');
+  if (/^\s*\d\D/.test(v) || /^[3-9]/.test(d) || +d.slice(0, 2) > 23) d = '0' + d;   // a one-digit hour
+  d = d.slice(0, 4);
+  return d.length < 2 ? d : d.slice(0, 2) + ':' + d.slice(2);
+}
+let timeWas = '';
+$('#form').time.addEventListener('focus', e => { timeWas = e.target.value; });
+$('#form').time.addEventListener('input', e => {
+  const el = e.target;
+  if (e.inputType?.startsWith('delete')) { if (el.value + ':' === timeWas) el.value = el.value.slice(0, -1); }   // backspace steps over the ":"
+  else if (el.selectionStart === el.value.length) el.value = maskTime(el.value);   // not while fixing the middle
+  timeWas = el.value;
+});
 $('#form').time.addEventListener('change', e => {
   const v = e.target.value.trim(); if (!v) return;
   e.target.value = cleanTime(v);
