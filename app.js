@@ -1,7 +1,7 @@
 /* Trade Journal — month-wise pages. Data is saved online in the signed-in user's account (see cloud.js), screenshots included. */
 import { onUser, login, logout, store, getShots, putTrade, delTrade } from './cloud.js';
 import { downloadWord, readBackupWord } from './word.js?v=16';
-import { resultsOf, entryNames, overall, SETUPS } from './stats.js?v=6';
+import { resultsOf, entryNames, overall, SETUPS, SESSIONS } from './stats.js?v=6';
 const TF = ['1D', 'H4', 'H1', 'M15'];
 const BIAS = ['Bullish', 'Bearish'];
 // line icons (lucide, 16px, 1.5 stroke) used in buttons the script writes
@@ -217,7 +217,7 @@ async function openForm(t) {
   setLevels(f.reason.value);
   setEntries(f.entry.value, t);
   setFib(t?.fib || '');
-  setSeg('session', t?.session || '');
+  setSeg('session', t ? t.session || '' : settings.session === 'None' ? '' : settings.session);
   TF.forEach(k => setSeg('bias-' + k, t ? biasOf(t, k) : ''));
   $$('#form .missing').forEach(el => el.classList.remove('missing'));
   if (t?.day) f.day.value = t.day; else updateDay();   // a new trade gets the day of its date; it can still be changed by hand
@@ -629,6 +629,73 @@ $('#importFile').addEventListener('change', async e => {
   } catch (err) { console.error(err); toast('This backup file is not valid'); }
 });
 
+// ---------- account: Profile, Settings, Help ----------
+// the Google photo sits on top of the first letter, so the letter shows when there is no photo
+const face = u => `<span class="face">${esc((u.displayName || u.email || '?')[0].toUpperCase())}${u.photoURL ? `<img src="${esc(u.photoURL)}" alt="" referrerpolicy="no-referrer" onerror="this.remove()">` : ''}</span>`;
+const who = u => `${face(u)}<div><b>${esc(u.displayName || 'Your account')}</b><span>${esc(u.email || '')}</span></div>`;
+
+// choices are kept on this device for each user; trades are never touched
+const CHOICES = [
+  ['first', 'Page that opens first', 'Shown when you open the site.', ['Last used', 'Backtest', 'Journal']],
+  ['session', 'Session for a new trade', 'Already selected in the New Trade form. You can still change it there.', ['None', ...SESSIONS]],
+  ['snow', 'Snow behind the page', 'Falls when you move the mouse or a finger.', ['On', 'Off']],
+];
+const settingsKey = () => 'tj-settings:' + me.uid;
+const readSettings = () => {
+  let s = {}; try { s = JSON.parse(localStorage.getItem(settingsKey())) || {}; } catch {}
+  return Object.fromEntries(CHOICES.map(([k, , , opts]) => [k, opts.includes(s[k]) ? s[k] : opts[0]]));
+};
+let settings = Object.fromEntries(CHOICES.map(([k, , , opts]) => [k, opts[0]]));
+
+const SUPPORT = 'pandulevinayak91@gmail.com';
+const FAQ = [
+  ['Can other users see my trades?', 'No. Each user can open only their own months, trades and screenshots.'],
+  ['Can I use it on my phone and laptop?', 'Yes. Log in with the same Google account on both and you will see the same trades.'],
+  ['What is the difference between Backtest and Journal?', 'Backtest is for trades you practise on old charts. Journal is for your live trades. Each has its own months and win rate.'],
+  ['How do I add a trade?', 'Choose Backtest or Journal, open a month or press Create Month, then press New Trade. Fill in the details and save.'],
+  ['Why is my trade not saving?', 'A detail is missing. The form marks it in red. Fill it in and save again. If everything is filled, check your internet.'],
+  ['Can I change or delete a trade later?', 'Yes. Open the trade and press Edit or Delete. A deleted trade comes back only if you have a backup of it.'],
+  ['How is the win rate worked out?', 'TP trades divided by all TP and SL trades. 6 TP and 4 SL is a 60% win rate.'],
+  ['How do I keep a copy of my trades?', 'Press Backup. PDF saves the month that is open. Word saves every month with its screenshots.'],
+  ['How do I bring trades back from a backup?', 'Press Restore and choose the PDF or Word file you downloaded here. Trades in the file are added back to your account.'],
+  ['The page is blank or something looks old. What do I do?', 'Refresh the page once. If it stays the same, check your internet, then email us with a screenshot.'],
+];
+
+const PAGES = {
+  profile() {
+    const tp = trades.filter(t => t.result === 'TP').length, sl = trades.filter(t => t.result === 'SL').length;
+    const since = me.metadata?.creationTime && new Date(me.metadata.creationTime);
+    const count = m => trades.filter(t => t.mode === m).length;
+    const row = (k, v) => `<div><dt>${k}</dt><dd>${v}</dd></div>`;
+    return `<dl class="account__facts">${row('All trades', trades.length)}${row('Backtest', count('Backtest'))}${row('Journal', count('Journal'))}${row('Win rate', tp + sl ? Math.round(tp / (tp + sl) * 100) + '%' : '—')}</dl>
+      <p class="account__note">${since ? `Member since ${MONTHS[since.getMonth()]} ${since.getFullYear()}. ` : ''}Your name and photo come from your Google account.</p>`;
+  },
+  settings: () => CHOICES.map(([k, name, hint, opts]) => `<div class="choice"><div><b id="set-${k}">${name}</b><p>${hint}</p></div>
+      <div class="seg" role="group" aria-labelledby="set-${k}">${opts.map(o => `<button type="button" data-set="${k}" data-v="${o}" aria-pressed="${settings[k] === o}"${settings[k] === o ? ' class="on"' : ''}>${o}</button>`).join('')}</div></div>`).join('')
+    + '<p class="account__note">Saved on this device.</p>',
+  help: () => `<div class="support"><div><b>Email us</b><a href="mailto:${SUPPORT}?subject=Trade%20Journal%20help">${SUPPORT}</a></div><button type="button" class="btn" data-copy>Copy email</button></div>
+    <h3 class="account__h">Common questions</h3>
+    <div class="faq">${FAQ.map(([q, s]) => `<details name="faq"><summary>${q}${SVG}<path d="m6 9 6 6 6-6"/></svg></summary><p>${s}</p></details>`).join('')}</div>`,
+};
+function openAccount(page) {
+  $('#accountBody').innerHTML = PAGES[page]();
+  $$('.account__tabs button').forEach(b => { const on = b.dataset.account === page; b.classList.toggle('on', on); b.setAttribute('aria-selected', on); });
+  $('#accountBody').animate?.([{ opacity: 0, transform: 'translateY(6px)' }, { opacity: 1, transform: 'none' }], { duration: matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 200, easing: 'ease-out' });
+  $('#accountModal').classList.add('open');
+}
+document.addEventListener('click', e => { const b = e.target.closest('[data-account]'); if (b) { userMenu(false); openAccount(b.dataset.account); } });
+$('#accountBody').addEventListener('click', e => {
+  const set = e.target.closest('[data-set]');
+  if (set) {
+    e.stopPropagation();   // the trade form has its own handler for these buttons
+    settings[set.dataset.set] = set.dataset.v;
+    localStorage.setItem(settingsKey(), JSON.stringify(settings));
+    document.body.classList.toggle('no-snow', settings.snow === 'Off');
+    set.parentElement.querySelectorAll('button').forEach(b => { b.classList.toggle('on', b === set); b.setAttribute('aria-pressed', b === set); });
+  }
+  if (e.target.closest('[data-copy]')) navigator.clipboard.writeText(SUPPORT).then(() => toast('Email copied'), () => toast('Could not copy. Select the email and copy it.'));
+});
+
 // ---------- login ----------
 onUser(async u => {
   me = u;
@@ -637,8 +704,11 @@ onUser(async u => {
   closeAll();
   scrollTo(0, 0);   // the home page scrolls; the journal starts at its top
   if (!u) { trades = []; folders = []; return; }
-  $('#userPic').src = u.photoURL || '';
-  $('#userPic').hidden = !u.photoURL;
+  $('#userFace').innerHTML = face(u);
+  $('#menuWho').innerHTML = $('#accountWho').innerHTML = who(u);
+  settings = readSettings();
+  document.body.classList.toggle('no-snow', settings.snow === 'Off');
+  if (settings.first !== 'Last used') { mode = settings.first; localStorage.setItem('tj-mode', mode); }
   $('#userName').textContent = (u.displayName || u.email || '').split(' ')[0];
   try { await load(); } catch (e) { console.error(e); toast('Could not load your data. Check your internet and refresh the page.'); }
 });
