@@ -1,7 +1,7 @@
 /* Trade Journal — month-wise pages. Data is saved online in the signed-in user's account (see cloud.js), screenshots included. */
 import { onUser, login, logout, store, getShots, putTrade, delTrade } from './cloud.js';
 import { downloadWord, readBackupWord } from './word.js?v=16';
-import { resultsOf, entryNames, overall, SETUPS, SESSIONS } from './stats.js?v=6';
+import { resultsOf, entryNames, overall, SETUPS } from './stats.js?v=6';
 const TF = ['1D', 'H4', 'H1', 'M15'];
 const BIAS = ['Bullish', 'Bearish'];
 // line icons (lucide, 16px, 1.5 stroke) used in buttons the script writes
@@ -217,7 +217,7 @@ async function openForm(t) {
   setLevels(f.reason.value);
   setEntries(f.entry.value, t);
   setFib(t?.fib || '');
-  setSeg('session', t ? t.session || '' : settings.session === 'None' ? '' : settings.session);
+  setSeg('session', t?.session || '');
   TF.forEach(k => setSeg('bias-' + k, t ? biasOf(t, k) : ''));
   $$('#form .missing').forEach(el => el.classList.remove('missing'));
   if (t?.day) f.day.value = t.day; else updateDay();   // a new trade gets the day of its date; it can still be changed by hand
@@ -637,7 +637,6 @@ const who = u => `${face(u)}<div><b>${esc(u.displayName || 'Your account')}</b><
 // choices are kept on this device for each user; trades are never touched
 const CHOICES = [
   ['first', 'Page that opens first', 'Shown when you open the site.', ['Last used', 'Backtest', 'Journal']],
-  ['session', 'Session for a new trade', 'Already selected in the New Trade form. You can still change it there.', ['None', ...SESSIONS]],
   ['snow', 'Snow behind the page', 'Falls when you move the mouse or a finger.', ['On', 'Off']],
 ];
 const settingsKey = () => 'tj-settings:' + me.uid;
@@ -679,7 +678,9 @@ const PAGES = {
 };
 function openAccount(page) {
   $('#accountBody').innerHTML = PAGES[page]();
-  $$('.account__tabs button').forEach(b => { const on = b.dataset.account === page; b.classList.toggle('on', on); b.setAttribute('aria-selected', on); });
+  const title = page[0].toUpperCase() + page.slice(1);
+  $('#accountHead').innerHTML = page === 'profile' ? `<div class="who who--big">${who(me)}</div>` : `<h2>${title}</h2>`;
+  $('#accountModal .sheet').setAttribute('aria-label', title);
   $('#accountBody').animate?.([{ opacity: 0, transform: 'translateY(6px)' }, { opacity: 1, transform: 'none' }], { duration: matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 200, easing: 'ease-out' });
   $('#accountModal').classList.add('open');
 }
@@ -705,7 +706,7 @@ onUser(async u => {
   scrollTo(0, 0);   // the home page scrolls; the journal starts at its top
   if (!u) { trades = []; folders = []; return; }
   $('#userFace').innerHTML = face(u);
-  $('#menuWho').innerHTML = $('#accountWho').innerHTML = who(u);
+  $('#menuWho').innerHTML = who(u);
   settings = readSettings();
   document.body.classList.toggle('no-snow', settings.snow === 'Off');
   if (settings.first !== 'Last used') { mode = settings.first; localStorage.setItem('tj-mode', mode); }

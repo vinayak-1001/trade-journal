@@ -15,7 +15,7 @@ if (cv && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
 
   function spawn(x, y, n) {
     for (let i = 0; i < n && flakes.length < MAX; i++) {
-      const r = 1.6 + Math.random() * 3.2;
+      const r = .7 + Math.random() * 1.3;
       flakes.push({
         x: x + (Math.random() - .5) * 26, y: y + (Math.random() - .5) * 14, r,
         vy: .35 + Math.random() * .45 + r * .05,     // slow fall; bigger crystals fall a touch faster
@@ -30,10 +30,10 @@ if (cv && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
   function crystal(f, alpha) {
     ctx.save(); ctx.translate(f.x, f.y); ctx.rotate(f.rot);
     ctx.globalAlpha = alpha;
-    if (f.r < 2.6) {                                  // small ones are soft dots
+    if (f.r < 1.5) {                                  // small ones are soft dots
       ctx.beginPath(); ctx.arc(0, 0, f.r * .7, 0, Math.PI * 2); ctx.fill();
     } else {                                          // bigger ones are six-armed crystals
-      ctx.lineWidth = .9; ctx.beginPath();
+      ctx.lineWidth = .7; ctx.beginPath();
       for (let k = 0; k < 6; k++) {
         const a = k * Math.PI / 3, c = Math.cos(a), s = Math.sin(a), L = f.r * 1.6, b = L * .55, t = L * .32;
         ctx.moveTo(0, 0); ctx.lineTo(c * L, s * L);
@@ -48,7 +48,7 @@ if (cv && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
   function tick() {
     ctx.clearRect(0, 0, innerWidth, innerHeight);
     ctx.fillStyle = ctx.strokeStyle = '#fff';
-    ctx.shadowColor = 'rgba(255,255,255,.6)'; ctx.shadowBlur = 4;
+    ctx.shadowColor = 'rgba(255,255,255,.6)'; ctx.shadowBlur = 2;
     flakes = flakes.filter(f => f.age < f.life && f.y < innerHeight + 20);
     for (const f of flakes) {
       f.age++; f.sway += f.swaySpeed; f.rot += f.spin;

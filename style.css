@@ -875,16 +875,13 @@ body::before { background:
 .who b, .who span:not(.face) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .who b { font-weight: 600; font-size: 15px; } .who div span { color: var(--muted); font-size: 13px; }
 .who .face { width: 40px; height: 40px; font-size: 18px; }
-.who--big { padding-right: 48px; } .who--big .face { width: 60px; height: 60px; font-size: 26px; } .who--big b { font: 600 22px/1.25 var(--head); letter-spacing: -.02em; }
+.who--big { margin-bottom: 24px; padding-right: 48px; } .who--big .face { width: 60px; height: 60px; font-size: 26px; } .who--big b { font: 600 22px/1.25 var(--head); letter-spacing: -.02em; }
 #usermenu .usermenu__list { width: 250px; }
 #usermenu .who { padding: 10px 12px 14px; margin-bottom: 6px; border-bottom: 1px solid var(--line); }
 #usermenu [data-account]:hover { color: var(--text); }   /* red on hover is only for Logout */
 #logoutBtn { position: relative; margin-top: 13px; }
 #logoutBtn::before { content: ''; position: absolute; inset: -7px 0 auto; height: 1px; background: var(--line); }
 .sheet.account { width: min(720px, 100%); }
-.account__tabs { display: flex; gap: 4px; margin: 20px 0 24px; padding: 4px; border: 1px solid var(--line); border-radius: 12px; }
-.account__tabs button { flex: 1; min-height: 40px; padding: 8px; border: 0; border-radius: 9px; background: none; color: var(--muted); font-weight: 600; font-size: 14px; transition: background-color .2s, color .2s; }
-.account__tabs button:hover { color: var(--text); } .account__tabs button.on { background: var(--fill); color: var(--on-fill); }
 .account__facts { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
 .account__facts div { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 16px; }
 .account__facts dt { color: var(--muted); font-size: 13px; } .account__facts dd { margin-top: 4px; font: 600 28px/1.2 var(--head); letter-spacing: -.03em; }
@@ -902,13 +899,12 @@ body::before { background:
 @media (max-width: 600px) {
   .sheet.account { padding: 22px 18px; }
   .account__facts { grid-template-columns: 1fr 1fr; }
-  .account__tabs button { padding: 8px 2px; font-size: 13px; } .support { flex-direction: column; align-items: stretch; } .support .btn { justify-content: center; } .support a { font-size: 16px; }
+  .support { flex-direction: column; align-items: stretch; } .support .btn { justify-content: center; } .support a { font-size: 16px; }
   .choice { grid-template-columns: 1fr; gap: 12px; }
   #usermenu .usermenu__list { width: min(270px, calc(100vw - 40px)); }
 }
 @media (max-width: 600px) {   /* room for the photo: Backup and Restore keep only their words */
   .top .actions { gap: 8px; } #exportBtn > .i, #importBtn > .i { display: none; }
   .top .actions .btn.user { padding-left: 8px; } .btn.user #userName { max-width: 84px; }
-  .account__tabs button { flex: 1 1 auto; padding: 8px 6px; }
 }
 @media (max-width: 400px) { #exportBtn .usermenu__caret { display: none; } .btn.user #userName { max-width: 62px; } }
