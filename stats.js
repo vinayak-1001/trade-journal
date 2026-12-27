@@ -3,6 +3,8 @@
    timeframe may be written either way round: H1 = 1H, H4 = 4H, M15 = 15M, M5 = 5M.
    Win rate = TP / (TP + SL); a trade with no result yet is counted as a trade but not in the win rate. */
 
+import { ALL_TF, ENGULF, clean, isDefault } from './strategy.js?v=1';
+
 export const TFS = ['H4', 'H1', 'M15', 'M5'];
 export const SESSIONS = ['Asian', 'London', 'New York'];
 const WEEK = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'];
@@ -17,15 +19,15 @@ export const SETUPS = [
   ['Double Bottom / Top', /double\s*-?\s*(?:bottom|top)|\bdb\b|\bdt\b/],   // bottom and top are one level
   ['RBS / SBR', /\brbs\b|\bsbr\b/],   // RBS and SBR are one level
 ];
-export const TYPES = ['Type 1', 'Type 2', 'Type 3', 'Type 4'];
 export const FIBS = ['Between 0.5 - 0.618', 'Between 0.71 - 0.79', 'Deep Discount', 'Major Liquidity'];   // the Fib Level buttons
 
-const TF_RE = /(?<![a-z0-9])(h1|1h|h4|4h|m15|15m|m5|5m)(?![a-z0-9])/g;
-const TF_OF = { h1: 'H1', '1h': 'H1', h4: 'H4', '4h': 'H4', m15: 'M15', '15m': 'M15', m5: 'M5', '5m': 'M5' };
+const TF_RE = /(?<![a-z0-9])(h1|1h|h4|4h|m15|15m|m5|5m|m1|1m|m3|3m|w1|1w)(?![a-z0-9])/g;
+const TF_ANY = /(?<![a-z0-9])(h1|1h|h4|4h|m15|15m|m5|5m|m1|1m|m3|3m|w1|1w|m30|30m|1d|d1)(?![a-z0-9])/g;   // for a changed strategy
+const TF_OF = { h1: 'H1', '1h': 'H1', h4: 'H4', '4h': 'H4', m15: 'M15', '15m': 'M15', m5: 'M5', '5m': 'M5', m1: 'M1', '1m': 'M1', m3: 'M3', '3m': 'M3', w1: '1W', '1w': '1W', m30: 'M30', '30m': 'M30', '1d': '1D', d1: '1D' };
 
 // "1H TJL1 , 15m tjl1" -> [['H1', 'TJL1'], ['M15', 'TJL1']]: each setup belongs to the timeframe written before it
-export function setupsOf(reason) {
-  const s = String(reason || '').toLowerCase(), marks = [...s.matchAll(TF_RE)], found = new Map();
+export function setupsOf(reason, re = TF_RE) {
+  const s = String(reason || '').toLowerCase(), marks = [...s.matchAll(re)], found = new Map();
   marks.forEach((m, i) => {
     const part = s.slice(m.index + m[0].length, i + 1 < marks.length ? marks[i + 1].index : s.length);
     for (const [name, re] of SETUPS) if (re.test(part)) found.set(TF_OF[m[1]] + '|' + name, [TF_OF[m[1]], name]);
@@ -46,7 +48,7 @@ export function engulfOf(entry) {
 export const entryNames = tfs => tfs.map((tf, i) => !tf ? 'E' + (i + 1) : tfs.filter(x => x === tf).length > 1 ? `${tf} E${i + 1}` : tf);
 export function resultsOf(t) {
   if (!(t.results?.length > 1)) return [{ name: '', result: t.result || '' }];
-  const parts = String(t.entry || '').split(','), names = entryNames(t.results.map((_, i) => (String(parts[i] || '').match(/\b(M5|M15|M30|H1|H4|1D)\b/) || [])[1] || ''));
+  const parts = String(t.entry || '').split(','), names = entryNames(t.results.map((_, i) => (String(parts[i] || '').match(/\b(M1|M3|M5|M15|M30|H1|H4|1D|1W)\b/) || [])[1] || ''));
   return t.results.map((result, i) => ({ name: names[i], result }));
 }
 // the whole trade counts as TP when at least one entry hit TP, and as SL when every entry hit SL
@@ -59,11 +61,36 @@ export const winRate = b => b && b.tp + b.sl ? Math.round(b.tp / (b.tp + b.sl) *
 export const bestOf = boxes => boxes.reduce((best, b) => winRate(b) === null ? best
   : !best || winRate(b) > winRate(best) || (winRate(b) === winRate(best) && b.tp + b.sl > best.tp + best.sl) ? b : best, null);
 
-export function summarize(trades) {
+// one of the user's own names, saved as "M15 Order Block" or "Order Block" -> ['M15', 'Order Block']
+function ownOf(part, names) {
+  const p = part.trim(), m = p.match(new RegExp(`^(${ALL_TF.join('|')})\\s+(.+)$`)), find = x => names.find(n => n.toLowerCase() === x.trim().toLowerCase());
+  return m && find(m[2]) ? [m[1], find(m[2])] : find(p) ? ['', find(p)] : null;
+}
+// the four most used timeframes of a changed strategy, highest first
+function topTfs(tfs, found) {
+  const n = k => found.filter(x => x === k).length;
+  return [...ALL_TF].reverse().filter(k => [...tfs].reverse().sort((a, b) => n(b) - n(a)).slice(0, 4).includes(k));
+}
+
+// `strategy` = the user's own (strategy.js). `show` says which tables the summary has, and their rows and columns.
+export function summarize(trades, strategy = clean()) {
+  const r = strategy.reason, e = strategy.entry, plainR = isDefault(strategy, 'reason'), plainE = isDefault(strategy, 'entry');
+  const known = new Set(SETUPS.map(([k]) => k)), ownR = r.list.filter(k => !known.has(k)), ownE = e.list.filter(k => !ENGULF.includes(k));
+  const reasons = t => { const got = [...setupsOf(t.reason, plainR ? TF_RE : TF_ANY).filter(([, k]) => r.list.includes(k)), ...String(t.reason || '').split(',').map(p => ownOf(p, ownR)).filter(Boolean)];
+    return [...new Map(got.map(x => [x.join('|'), x])).values()]; };
+  const entry = p => { const own = ownOf(p, ownE); if (own) return { tf: own[0], type: own[1] };
+    const g = engulfOf(p); if (!g || !e.list.includes('Engulfing ' + g.type) || !/engulf/i.test(p) && !plainE) return null;
+    const any = plainE ? null : [...p.toLowerCase().matchAll(TF_ANY)][0]; return { tf: any ? TF_OF[any[1]] : g.tf, type: 'Engulfing ' + g.type }; };
+  const show = {
+    fib: strategy.fib.on || trades.some(t => t.fib),
+    setup: r.on || trades.some(t => t.reason), setups: r.list, setupTfs: plainR ? TFS : topTfs(r.tfs, trades.flatMap(t => reasons(t).map(x => x[0]))),
+    entry: e.on || trades.some(t => t.entry), entries: e.list, entryTfs: plainE ? TFS : topTfs(e.tfs, trades.flatMap(t => String(t.entry || '').split(',').map(p => entry(p)?.tf))),
+    entryTitle: ownE.length ? 'Entry' : 'Engulfing',
+  };
   const all = box(), session = Object.fromEntries(SESSIONS.map(k => [k, box()]));
   const day = Object.fromEntries(WEEK.map(k => [k, box()]));
-  const setup = Object.fromEntries(SETUPS.map(([k]) => [k, { all: box(), ...Object.fromEntries(TFS.map(tf => [tf, box()])) }]));
-  const engulf = Object.fromEntries(TYPES.map(k => [k, { all: box(), ...Object.fromEntries(TFS.map(tf => [tf, box()])) }]));
+  const table = (names, tfs) => Object.fromEntries(names.map(k => [k, { all: box(), ...Object.fromEntries(tfs.map(tf => [tf, box()])) }]));
+  const setup = table(show.setups, show.setupTfs), engulf = table(show.entries, show.entryTfs);
   const fib = Object.fromEntries(FIBS.map(k => [k, box()]));   // older values (None, a typed level) are not counted here
   const unmatched = [];
   for (const t of trades) {
@@ -71,18 +98,20 @@ export function summarize(trades) {
     if (session[t.session]) add(session[t.session], t);
     if (fib[t.fib]) add(fib[t.fib], t);
     if (t.day) add(day[t.day] ||= box(), t);   // a weekend day only shows if a trade has one
-    const su = setupsOf(t.reason);
-    su.forEach(([tf, name]) => add(setup[name][tf], t));
+    const su = reasons(t);
+    su.forEach(([tf, name]) => { if (setup[name][tf]) add(setup[name][tf], t); });
     new Set(su.map(([, name]) => name)).forEach(name => add(setup[name].all, t));   // Overall: each trade once per setup
-    if (!su.length) unmatched.push(t);
+    if (!su.length && (r.on || t.reason)) unmatched.push(t);
     if (t.results?.length > 1) {   // every entry has its own result, so each one is counted with it
-      String(t.entry || '').split(',').forEach((p, i) => { const e = engulfOf(p), one = { result: t.results[i] };
-        if (e) { add(engulf[e.type].all, one); if (e.tf) add(engulf[e.type][e.tf], one); } });
+      String(t.entry || '').split(',').forEach((p, i) => { const g = entry(p), one = { result: t.results[i] };
+        if (g) { add(engulf[g.type].all, one); if (engulf[g.type][g.tf]) add(engulf[g.type][g.tf], one); } });
       continue;
     }
-    const es = String(t.entry || '').split(',').map(engulfOf).filter(Boolean);   // one or more entries
-    new Set(es.map(e => e.type)).forEach(type => add(engulf[type].all, t));
-    new Set(es.filter(e => e.tf).map(e => e.type + '|' + e.tf)).forEach(k => { const [type, tf] = k.split('|'); if (engulf[type][tf]) add(engulf[type][tf], t); });
+    const es = String(t.entry || '').split(',').map(entry).filter(Boolean);   // one or more entries
+    new Set(es.map(g => g.type)).forEach(type => add(engulf[type].all, t));
+    new Set(es.filter(g => g.tf).map(g => g.type + '|' + g.tf)).forEach(k => { const [type, tf] = k.split('|'); if (engulf[type][tf]) add(engulf[type][tf], t); });
   }
-  return { all, session, day, fib, setup, engulf, unmatched };
+  return { all, session, day, fib, setup, engulf, unmatched, show };
 }
+// "Engulfing Type 1" is written "Type 1" under the heading Engulfing
+export const entryLabel = (name, show) => show.entryTitle === 'Engulfing' ? name.replace('Engulfing ', '') : name;

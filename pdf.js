@@ -2,7 +2,8 @@
    ("Live Journal"). Each has the same pages as the Word backup for its part (summary first, then every month and
    trade with its screenshots), plus that part's backup data attached inside as "trade-journal-backup.json", so
    readBackupPdf() can bring its trades and screenshots back. pdf-lib is loaded only when it is needed. */
-import { summarize, winRate, bestOf, TFS, SESSIONS, SETUPS, TYPES, FIBS, resultsOf } from './stats.js?v=6';
+import { summarize, winRate, bestOf, SESSIONS, FIBS, resultsOf, entryLabel } from './stats.js?v=7';
+import { fieldsOf } from './strategy.js?v=1';
 const PDFLIB = 'https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/+esm';
 const ATTACH = 'trade-journal-backup.json';
 const PART = { Backtest: { title: 'Backtest Journal', file: 'backtest' }, Journal: { title: 'Live Journal', file: 'live' } };
@@ -100,7 +101,8 @@ async function makePdf(lib, { m, folders, trades, getShots, who, h, step }) {
   const shown = t => folders.some(f => f.id === t.folder);
   const inPages = trades.filter(shown);
   if (inPages.length) {
-    const sum = summarize(inPages), a = sum.all;
+    const sum = summarize(inPages, h.strategy), a = sum.all, sh = sum.show;
+    const wide = (first, n) => [first, ...Array(n).fill((TW - first) / n)];   // first column, then the rest share the width
     y -= 6; para('Summary', { font: F.b, size: 17, color: C.gold });
     head(['Total Trades', 'TP', 'SL', 'Win Rate', 'No result yet'], Array(5).fill(TW / 5));
     row([[a.n, C.text], [a.tp, C.tp], [a.sl, C.sl], [winRate(a) === null ? '—' : winRate(a) + '%', C.text], [a.n - a.tp - a.sl, C.muted]]
@@ -116,21 +118,25 @@ async function makePdf(lib, { m, folders, trades, getShots, who, h, step }) {
     y = Math.min(y, leftEnd);
     // Fib Level win rate, one row per Fib button
     const WF = [TW * .32, TW * .17, TW * .17, TW * .17, TW * .17];
-    h3('Fib Level'); head(['Fib Level', 'Trades', 'TP', 'SL', 'Win Rate'], WF); plain(FIBS, sum.fib, WF, M);
+    if (sh.fib) { h3('Fib Level'); head(['Fib Level', 'Trades', 'TP', 'SL', 'Win Rate'], WF); plain(FIBS, sum.fib, WF, M); }
     // setups: every timeframe, then Overall (each trade counted once per setup)
-    const W6 = [TW * .24, TW * .15, TW * .15, TW * .15, TW * .15, TW * .16];
-    h3('Setup', 'read from Reason · each box: trades · TP-SL, then win rate · Overall counts each trade once');
-    head(['Setup', ...TFS, 'Overall'], W6);
-    const bestSetup = bestOf(SETUPS.map(([n]) => sum.setup[n].all));
-    SETUPS.forEach(([n]) => { const fill = sum.setup[n].all === bestSetup ? C.best : undefined;
-      row([{ lines: [L(n, { font: F.b })], w: W6[0], fill }, ...TFS.map((tf, i) => ({ lines: boxLines(sum.setup[n][tf]), w: W6[i + 1], center: true, fill })),
-        { lines: boxLines(sum.setup[n].all, true), w: W6[5], center: true, fill }]); });
-    if (sum.unmatched.length) { y -= 4; para(`Not matched: ${sum.unmatched.length} trade${sum.unmatched.length > 1 ? 's' : ''} whose Reason has no setup with a timeframe (Trade No ${sum.unmatched.map(t => t.no).join(', ')})`, { size: 8.5, color: C.muted }); }
-    const W7 = [TW * .2, TW * .16, TW * .16, TW * .16, TW * .16, TW * .16];
-    h3('Engulfing', 'read from Entry'); head(['Type', 'All', ...TFS], W7);
-    const bestType = bestOf(TYPES.map(n => sum.engulf[n].all));
-    TYPES.forEach(n => { const fill = sum.engulf[n].all === bestType ? C.best : undefined;
-      row([{ lines: [L(n, { font: F.b })], w: W7[0], fill }, { lines: boxLines(sum.engulf[n].all, true), w: W7[1], fill, center: true }, ...TFS.map((tf, i) => ({ lines: boxLines(sum.engulf[n][tf]), w: W7[i + 2], fill, center: true }))]); });
+    if (sh.setup && sh.setups.length) {
+      const W6 = sh.setupTfs.length === 4 ? [TW * .24, TW * .15, TW * .15, TW * .15, TW * .15, TW * .16] : wide(TW * .3, sh.setupTfs.length + 1);
+      h3('Setup', 'read from Reason · each box: trades · TP-SL, then win rate · Overall counts each trade once');
+      head(['Setup', ...sh.setupTfs, 'Overall'], W6);
+      const bestSetup = bestOf(sh.setups.map(n => sum.setup[n].all));
+      sh.setups.forEach(n => { const fill = sum.setup[n].all === bestSetup ? C.best : undefined;
+        row([{ lines: [L(n, { font: F.b })], w: W6[0], fill }, ...sh.setupTfs.map((tf, i) => ({ lines: boxLines(sum.setup[n][tf]), w: W6[i + 1], center: true, fill })),
+          { lines: boxLines(sum.setup[n].all, true), w: W6.at(-1), center: true, fill }]); });
+    }
+    if (sh.setup && sum.unmatched.length) { y -= 4; para(`Not matched: ${sum.unmatched.length} trade${sum.unmatched.length > 1 ? 's' : ''} whose Reason has no setup with a timeframe (Trade No ${sum.unmatched.map(t => t.no).join(', ')})`, { size: 8.5, color: C.muted }); }
+    if (sh.entry) {
+      const W7 = sh.entryTfs.length === 4 ? [TW * .2, TW * .16, TW * .16, TW * .16, TW * .16, TW * .16] : wide(TW * .3, sh.entryTfs.length + 1);
+      h3(sh.entryTitle, 'read from Entry'); head(['Type', 'All', ...sh.entryTfs], W7);
+      const bestType = bestOf(sh.entries.map(n => sum.engulf[n].all));
+      sh.entries.forEach(n => { const fill = sum.engulf[n].all === bestType ? C.best : undefined;
+        row([{ lines: [L(entryLabel(n, sh), { font: F.b })], w: W7[0], fill }, { lines: boxLines(sum.engulf[n].all, true), w: W7[1], fill, center: true }, ...sh.entryTfs.map((tf, i) => ({ lines: boxLines(sum.engulf[n][tf]), w: W7[i + 2], fill, center: true }))]); });
+    }
     y -= 6; para('Gold = the best win rate in that table. Win rate = TP / (TP + SL); trades with no result are not counted in it.', { font: F.i, size: 8.5, color: C.muted });
   }
 
@@ -152,10 +158,11 @@ async function makePdf(lib, { m, folders, trades, getShots, who, h, step }) {
       row([lab('Trade No', LW), { lines: [L(t.no ?? '—', { font: F.b })], w: NW, pad: 5 }, lab('Date', DLW), { lines: [L(h.fmtDate(t.date) || '—')], w: DW, pad: 5 }, lab('Day', DYW), { lines: [L(t.day || '—')], w: DYV, pad: 5 }]);
       // one coloured line per result: "TP", or "M30 TP" and "M15 SL" when the trade has several entries
       const res = resultsOf(t).map(x => L([x.name, x.result || '—'].filter(Boolean).join(' '), { font: F.b, color: x.result === 'TP' ? C.tp : x.result === 'SL' ? C.sl : C.text }));
-      [['Time', t.time || '—'], ['Session', t.session || '—'], ['Reason', t.reason || '—'], ['Entry', t.entry || '—'], ['Result', res],
-        ['Risk Reward', `Minimum - ${t.rrMin || '—'}   &   Maximum - ${t.rrMax || '—'}`], ['Fib Level', t.fib || '—'],
-        ['Bias', h.TF.map(k => `${k} ${['Bullish', 'Bearish'].includes(t.bias?.[k]) ? t.bias[k] : '—'}`).join('   ·   ')],
-        ...(t.note ? [['Note', t.note]] : [])]
+      const has = fieldsOf(t, h.strategy);   // what the user's strategy asks for, and anything this trade has
+      [['Time', t.time || '—'], ['Session', t.session || '—'], has.reason && ['Reason', t.reason || '—'], has.entry && ['Entry', t.entry || '—'], ['Result', res],
+        has.rr && ['Risk Reward', `Minimum - ${t.rrMin || '—'}   &   Maximum - ${t.rrMax || '—'}`], has.fib && ['Fib Level', t.fib || '—'],
+        has.bias.length && ['Bias', has.bias.map(k => `${k} ${['Bullish', 'Bearish'].includes(t.bias?.[k]) ? t.bias[k] : '—'}`).join('   ·   ')],
+        ...(t.note ? [['Note', t.note]] : [])].filter(Boolean)
         .forEach(([k, v, o]) => row([lab(k, LW), { lines: Array.isArray(v) ? v : [L(v, o)], w: VW, pad: 5 }]));
       const srcs = await getShots(t);
       kept.set(t.id, srcs);

@@ -1,8 +1,8 @@
 /* Trade Journal — month-wise pages. Data is saved online in the signed-in user's account (see cloud.js), screenshots included. */
 import { onUser, login, logout, store, getShots, putTrade, delTrade } from './cloud.js';
-import { downloadWord, readBackupWord } from './word.js?v=16';
-import { resultsOf, entryNames, overall, SETUPS } from './stats.js?v=6';
-const TF = ['1D', 'H4', 'H1', 'M15'];
+import { downloadWord, readBackupWord } from './word.js?v=17';
+import { resultsOf, entryNames, overall, SETUPS } from './stats.js?v=7';
+import { ALL_TF, LEVELS, ENGULF, DEFAULT, clean, fieldsOf } from './strategy.js?v=1';
 const BIAS = ['Bullish', 'Bearish'];
 // line icons (lucide, 16px, 1.5 stroke) used in buttons the script writes
 const SVG = '<svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">';
@@ -20,7 +20,7 @@ const $ = s => document.querySelector(s);
 const $$ = s => [...document.querySelectorAll(s)];
 
 // ---------- storage: folders (month pages) + trades, online per user ----------
-const T = store('trades'), F = store('folders');
+const T = store('trades'), F = store('folders'), S = store('settings');
 const uid = () => crypto.randomUUID ? crypto.randomUUID() : String(Date.now() + Math.random());
 
 // ---------- state ----------
@@ -34,6 +34,7 @@ let filter = 'All';
 let editing = null, shots = [];   // screenshots (data URLs) in the open form
 const shotCount = t => (t?.shotIds || []).length;
 let me = null;   // signed-in user
+let strategy = clean(), strategyReady = Promise.resolve();   // what New Trade asks this user for (see strategy.js)
 
 const toast = (msg, ms = 2200) => { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('show'), ms); };
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -102,10 +103,10 @@ function render() {
       <div class="card__img" style="${t.thumb ? `background-image:url(${t.thumb})` : ''}">${shotCount(t) ? '' : 'No screenshot'}<span class="card__no">#${esc(t.no)}</span>${shotCount(t) > 1 ? `<span class="card__count">${ICON.images}${shotCount(t)}</span>` : ''}</div>
       <div class="card__body">
         <div class="card__row"><span class="card__date">${fmtDate(t.date)} · ${esc(t.day?.slice(0, 3))} · ${fmtTime(t.time)}</span><span class="pills">${pills(t)}</span></div>
-        <div class="card__reason">${esc(t.reason) || '<i style="opacity:.5">No reason added</i>'}</div>
+        <div class="card__reason">${esc(t.reason || t.entry) || (strategy.reason.on ? '<i style="opacity:.5">No reason added</i>' : '')}</div>
         <div class="card__row">
           <div class="tags">${t.session ? `<span class="tag">${esc(t.session)}</span>` : ''}${t.rrMax ? `<span class="tag">RR ${esc(t.rrMax)}</span>` : ''}</div>
-          <div class="bias-mini">${TF.map(k => biasOf(t, k) ? `<span class="${biasOf(t, k)}" title="${k} ${biasOf(t, k)}">${k}</span>` : '').join('')}</div>
+          <div class="bias-mini">${[...ALL_TF].reverse().map(k => biasOf(t, k) ? `<span class="${biasOf(t, k)}" title="${k} ${biasOf(t, k)}">${k}</span>` : '').join('')}</div>
         </div>
       </div>
     </article>`).join('') : `
@@ -118,10 +119,10 @@ function render() {
 // ---------- segmented buttons ----------
 function setSeg(k, v) { $$(`.seg[data-k="${k}"] button`).forEach(b => b.classList.toggle('on', b.dataset.v === v)); }
 function getSeg(k) { return $(`.seg[data-k="${k}"] button.on`)?.dataset.v || ''; }
-$('#biasGrid').innerHTML = TF.map(k => `
+const biasRows = tfs => { $('#biasGrid').innerHTML = tfs.map(k => `
   <div class="bias-row"><b>${k}</b>
     <div class="seg" data-k="bias-${k}">${BIAS.map(v => `<button type="button" data-v="${v}">${v}</button>`).join('')}</div>
-  </div>`).join('');
+  </div>`).join(''); };
 document.addEventListener('click', e => {
   const b = e.target.closest('.seg button');
   if (!b) return;
@@ -201,10 +202,15 @@ async function addFiles(files) {
 async function openForm(t) {
   const fo = t ? folders.find(x => x.id === t.folder) : folder();
   if (!fo) { openFolderForm(); return; }
-  const loaded = t ? await getShots(t) : [];
+  const [loaded] = await Promise.all([t ? getShots(t) : [], strategyReady]);
   editing = t || null;
   const f = $('#form');
   f.reset();
+  // only what the user's strategy asks for, plus anything this trade already has saved
+  const show = fieldsOf(t, strategy), part = (el, on) => el.classList.toggle('hidden', !on);
+  part(f.reason.closest('.f'), show.reason); part(f.entry.closest('.f'), show.entry);
+  part(f.rrMin.closest('.f'), show.rr); part(f.rrMax.closest('.f'), show.rr); part($('.seg[data-k="fib"]').closest('.f'), show.fib);
+  part($('#biasGrid').previousElementSibling, show.bias.length); part($('#biasGrid'), show.bias.length); biasRows(show.bias);
   $('#formTitle').textContent = (t ? `Edit Trade #${t.no}` : 'New Trade') + ` · ${monthName(fo.month)}`;
   const nextNo = Math.max(0, ...trades.filter(x => x.folder === fo.id).map(x => +x.no || 0)) + 1;
   const today = new Date().toISOString().slice(0, 10);
@@ -218,7 +224,7 @@ async function openForm(t) {
   setEntries(f.entry.value, t);
   setFib(t?.fib || '');
   setSeg('session', t?.session || '');
-  TF.forEach(k => setSeg('bias-' + k, t ? biasOf(t, k) : ''));
+  show.bias.forEach(k => setSeg('bias-' + k, t ? biasOf(t, k) : ''));
   $$('#form .missing').forEach(el => el.classList.remove('missing'));
   if (t?.day) f.day.value = t.day; else updateDay();   // a new trade gets the day of its date; it can still be changed by hand
   $('#daypick').classList.toggle('open', false);
@@ -230,28 +236,32 @@ async function openForm(t) {
 // ---------- Reason as levels: L1, then "Add level" for a combination (L1, L2, L3...) ----------
 // Each level is a timeframe and its text. They are saved in Reason as one line, e.g. "M15 TJL2, H1 TJL2, M5 CHOCH QML",
 // which the win-rate summary already reads. An older Reason that is not written that way stays as it is, in L1.
-const LVL_TF = ['M5', 'M15', 'M30', 'H1', 'H4', '1D'];
-const LVL_ALIAS = { m5: 'M5', '5m': 'M5', m15: 'M15', '15m': 'M15', m30: 'M30', '30m': 'M30', h1: 'H1', '1h': 'H1', h4: 'H4', '4h': 'H4', '1d': '1D', d1: '1D', d: '1D', daily: '1D' };
-const LVL_RE = /^(?:level\s+)?(m5|5m|m15|15m|m30|30m|h1|1h|h4|4h|1d|d1|d|daily)\s+(\S.*)$/i;
+const tfOptions = (tfs, now) => '<option value="">Timeframe</option>' + ALL_TF.filter(k => tfs.includes(k) || k === now).map(k => `<option>${k}</option>`).join('');   // a saved one stays in the list
+const LVL_ALIAS = { m1: 'M1', '1m': 'M1', m3: 'M3', '3m': 'M3', w1: '1W', '1w': '1W', m5: 'M5', '5m': 'M5', m15: 'M15', '15m': 'M15', m30: 'M30', '30m': 'M30', h1: 'H1', '1h': 'H1', h4: 'H4', '4h': 'H4', '1d': '1D', d1: '1D', d: '1D', daily: '1D' };
+const LVL_RE = /^(?:level\s+)?(m1|1m|m3|3m|w1|1w|m5|5m|m15|15m|m30|30m|h1|1h|h4|4h|1d|d1|d|daily)\s+(\S.*)$/i;
 function levelRow(tf = '', text = '') {
   const row = document.createElement('div'); row.className = 'lvl';
-  row.innerHTML = `<span class="lvl__no"></span><select aria-label="Timeframe"><option value="">Timeframe</option>${LVL_TF.map(k => `<option>${k}</option>`).join('')}</select>`
+  row.innerHTML = `<span class="lvl__no"></span><select aria-label="Timeframe"${strategy.reason.tfs.length || tf ? '' : ' class="hidden"'}>${tfOptions(strategy.reason.tfs, tf)}</select>`
     + `<div class="daypick lvlpick"><input aria-label="Level" placeholder="Choose or type" autocomplete="off"><button type="button" class="daypick__btn" aria-label="Choose level">▼</button>`
-    + `<div class="daypick__list">${SETUPS.map(([k]) => `<button type="button" data-lvl="${k}">${k}</button>`).join('')}</div></div>`
+    + `<div class="daypick__list">${strategy.reason.list.map(k => `<button type="button" data-lvl="${esc(k)}">${esc(k)}</button>`).join('')}</div></div>`
     + `<button type="button" class="lvl__del" aria-label="Remove level">${SVG}<path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/></svg></button>`;
   row.querySelector('select').value = tf; row.querySelector('input').value = text;
   $('#levels').append(row);
 }
+// they are called levels while the list has any of the original levels, otherwise reasons
+const usesLevels = () => strategy.reason.list.some(k => LEVELS.includes(k));
 function levelsChanged() {
-  const rows = $$('#levels .lvl');
-  rows.forEach((r, i) => { r.querySelector('.lvl__no').textContent = 'L' + (i + 1); r.querySelector('.lvl__del').hidden = rows.length < 2; });
-  $('#lvlTitle').textContent = rows.length > 1 ? 'Combination of levels' : 'Level';
+  const rows = $$('#levels .lvl'), lv = usesLevels();
+  rows.forEach((r, i) => { r.querySelector('.lvl__no').textContent = (lv ? 'L' : 'R') + (i + 1); r.querySelector('.lvl__del').hidden = rows.length < 2; });
+  $('#lvlTitle').textContent = rows.length > 1 ? (lv ? 'Combination of levels' : 'Reasons') : lv ? 'Level' : 'Reason';
+  $('#addLevel').lastChild.textContent = lv ? 'Add level' : 'Add reason';
   $('#form').reason.value = rows.map(r => [r.querySelector('select').value, r.querySelector('input').value.trim()].filter(Boolean).join(' ')).filter(Boolean).join(', ');
 }
 function setLevels(reason) {
   $('#levels').innerHTML = '';
-  const parts = String(reason || '').split(/\s*,\s*/).filter(Boolean), m = parts.map(p => p.match(LVL_RE));
-  if (parts.length && m.every(Boolean)) m.forEach(x => levelRow(LVL_ALIAS[x[1].toLowerCase()], x[2].trim()));
+  const own = strategy.reason.list.filter(k => !LEVELS.includes(k)).map(k => k.toLowerCase());   // the user's own reasons may be saved without a timeframe
+  const parts = String(reason || '').split(/\s*,\s*/).filter(Boolean), m = parts.map(p => p.match(LVL_RE) || (own.includes(p.toLowerCase()) ? [p, '', p] : null));
+  if (parts.length && m.every(Boolean)) m.forEach(x => levelRow(LVL_ALIAS[x[1].toLowerCase()] || '', x[2].trim()));
   else levelRow('', String(reason || ''));   // empty, or an older Reason kept exactly as it was
   levelsChanged();
   $('#form').reason.value = reason || '';   // nothing changes until a level is edited
@@ -267,7 +277,8 @@ $('#levels').addEventListener('click', e => {
   const box = p.querySelector('input'), pick = e.target.closest('[data-lvl]');
   if (pick) { box.value = pick.dataset.lvl; p.classList.remove('open'); levelsChanged(); return; }
   p.classList.toggle('open', e.target === box || !p.classList.contains('open'));
-  p.querySelectorAll('[data-lvl]').forEach((b, i) => b.classList.toggle('on', SETUPS[i][1].test(box.value.toLowerCase())));
+  p.querySelectorAll('[data-lvl]').forEach(b => { const re = SETUPS.find(([k]) => k === b.dataset.lvl)?.[1], v = box.value.toLowerCase();
+    b.classList.toggle('on', re ? re.test(v) : v.trim() === b.dataset.lvl.toLowerCase()); });
 });
 $('#levels').addEventListener('input', () => closeLevelLists());
 document.addEventListener('click', e => closeLevelLists(e.target.closest('.lvlpick')));
@@ -275,13 +286,16 @@ document.addEventListener('click', e => closeLevelLists(e.target.closest('.lvlpi
 // ---------- Entry: E1, then "Add entry" for more; each is an engulfing type (1-4) and its timeframe ----------
 // Saved in Entry as one line, e.g. "M15 Engulfing Type 2, M5 Engulfing Type 1", which the summary reads.
 // An older Entry written another way is kept as it is (shown under the rows) until an entry is picked.
-const ENT_TYPES = ['Type 1', 'Type 2', 'Type 3', 'Type 4'];
+// The types come from the user's strategy; one of their own is saved the same way, e.g. "M15 Order Block".
 const ENT_RE = /^(?:(m5|5m|m15|15m|m30|30m|h1|1h|h4|4h|1d|d1|d|daily)\s+)?engulfing\s+type\s*-?\s*([1-4])(?:\s+(m5|5m|m15|15m|m30|30m|h1|1h|h4|4h|1d|d1|d|daily))?$/i;
+const ENT_OWN = new RegExp(`^(?:(${ALL_TF.join('|')})\\s+)(\\S.*)$`);
 let entryOld = '';
 function entryRow(type = '', tf = '') {
   const row = document.createElement('div'); row.className = 'lvl';
-  row.innerHTML = `<span class="lvl__no"></span><select class="ent__type" aria-label="Engulfing type"><option value="">Engulfing type</option>${ENT_TYPES.map(k => `<option value="${k}">Engulfing ${k}</option>`).join('')}</select>`
-    + `<select class="ent__tf" aria-label="Timeframe"><option value="">Timeframe</option>${LVL_TF.map(k => `<option>${k}</option>`).join('')}</select>`
+  const list = strategy.entry.list, names = !type || list.includes(type) ? list : [...list, type];   // a saved one stays in the list
+  const label = list.every(k => ENGULF.includes(k)) ? 'Engulfing type' : 'Entry type';
+  row.innerHTML = `<span class="lvl__no"></span><select class="ent__type" aria-label="${label}"><option value="">${label}</option>${names.map(k => `<option>${esc(k)}</option>`).join('')}</select>`
+    + `<select class="ent__tf${strategy.entry.tfs.length || tf ? '' : ' hidden'}" aria-label="Timeframe">${tfOptions(strategy.entry.tfs, tf)}</select>`
     + `<button type="button" class="lvl__del" aria-label="Remove entry">${SVG}<path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/></svg></button>`;
   row.querySelector('.ent__type').value = type; row.querySelector('.ent__tf').value = tf;
   $('#entries').append(row);
@@ -291,7 +305,7 @@ function entriesChanged() {
   rows.forEach((r, i) => { r.querySelector('.lvl__no').textContent = 'E' + (i + 1); r.querySelector('.lvl__del').hidden = rows.length < 2; });
   $('#entTitle').textContent = rows.length > 1 ? 'Multiple entries' : 'Entry';
   const v = rows.map(r => { const ty = r.querySelector('.ent__type').value, tf = r.querySelector('.ent__tf').value;
-    return ty ? [tf, 'Engulfing ' + ty].filter(Boolean).join(' ') : ''; }).filter(Boolean).join(', ');
+    return ty ? [tf, ty].filter(Boolean).join(' ') : ''; }).filter(Boolean).join(', ');
   $('#form').entry.value = v || entryOld;   // nothing picked yet: an older Entry stays as it was
   $('#entryOld').hidden = !entryOld || !!v;
   renderResults();
@@ -311,9 +325,12 @@ function renderResults() {
 }
 function setEntries(entry, t) {
   $('#entries').innerHTML = '';
-  const parts = String(entry || '').split(/\s*,\s*/).filter(Boolean), m = parts.map(p => p.trim().match(ENT_RE));
+  const parts = String(entry || '').split(/\s*,\s*/).filter(Boolean), many = parts.length > 1 && t?.results?.length === parts.length;
+  const m = parts.map(p => { const e = p.trim().match(ENT_RE); if (e) return ['Engulfing Type ' + e[2], LVL_ALIAS[(e[1] || e[3] || '').toLowerCase()] || ''];
+    const own = p.trim().match(ENT_OWN); if (own) return [own[2], own[1]];
+    return many || strategy.entry.list.includes(p.trim()) ? [p.trim(), ''] : null; });
   entryOld = '';
-  if (parts.length && m.every(Boolean)) m.forEach(x => entryRow('Type ' + x[2], LVL_ALIAS[(x[1] || x[3] || '').toLowerCase()] || ''));
+  if (parts.length && m.every(Boolean)) m.forEach(x => entryRow(...x));
   else { entryRow(); entryOld = String(entry || ''); }
   $('#entryOld').textContent = 'Saved entry: ' + entryOld;
   // saved results go back to their entries; a trade saved with several entries but one result asks for each one
@@ -399,15 +416,15 @@ function missingFields() {
   need(f.day.value.trim(), 'Day', box('day'));
   need(f.time.value, 'Time', box('time'));
   need(getSeg('session'), 'Session', seg('session'));
-  need(f.reason.value.trim(), 'Reason', box('reason'));
-  need(f.entry.value.trim(), 'Entry', box('entry'));
+  const s = strategy;   // the rest only when the user's strategy asks for it
+  if (s.reason.on) need(f.reason.value.trim(), 'Reason', box('reason'));
+  if (s.entry.on) need(f.entry.value.trim(), 'Entry', box('entry'));
   const rr = resultRows(), names = rr.length > 1 ? entryNames(rr.map(entTf)) : [''];
-  if (rr.length > 1) need(rr.every(entType), 'Engulfing type', box('entry'));
+  if (rr.length > 1) need(rr.every(entType), $('#entries .ent__type').ariaLabel, box('entry'));
   rr.forEach((r, i) => need(r.dataset.res, [names[i], 'Result'].filter(Boolean).join(' '), $$('#results .res')[i]));
-  need(f.rrMin.value.trim(), 'Risk Reward Minimum', box('rrMin'));
-  need(f.rrMax.value.trim(), 'Risk Reward Maximum', box('rrMax'));
-  need(getFib(), getSeg('fib') === 'Other' ? 'Fib Level (type it)' : 'Fib Level', seg('fib'));
-  TF.forEach(k => need(getSeg('bias-' + k), 'Bias ' + k, seg('bias-' + k)));
+  if (s.rr.on) { need(f.rrMin.value.trim(), 'Risk Reward Minimum', box('rrMin')); need(f.rrMax.value.trim(), 'Risk Reward Maximum', box('rrMax')); }
+  if (s.fib.on) need(getFib(), getSeg('fib') === 'Other' ? 'Fib Level (type it)' : 'Fib Level', seg('fib'));
+  if (s.bias.on) fieldsOf(null, s).bias.forEach(k => need(getSeg('bias-' + k), 'Bias ' + k, seg('bias-' + k)));
   return miss;
 }
 function markMissing(miss = missingFields()) {
@@ -438,7 +455,7 @@ $('#form').addEventListener('submit', async e => {
     reason: f.reason.value.trim(), entry: f.entry.value.trim(),
     rrMin: f.rrMin.value.trim(), rrMax: f.rrMax.value.trim(), fib: getFib(),
     note: f.note.value.trim(),   // optional: an empty note never blocks saving
-    bias: Object.fromEntries(TF.map(k => [k, getSeg('bias-' + k)])),
+    bias: { ...editing?.bias, ...Object.fromEntries($$('#biasGrid .seg').map(g => [g.dataset.k.slice(5), getSeg(g.dataset.k)])) },
     thumb: await thumbOf(shots[0]),
   };
   const btn = f.querySelector('[type=submit]');
@@ -496,7 +513,7 @@ document.addEventListener('paste', async e => {
 
 // ---------- trade detail (laid out like the user's journal page) ----------
 async function openView(t) {
-  const srcs = await getShots(t);
+  const [srcs] = await Promise.all([getShots(t), strategyReady]), show = fieldsOf(t, strategy);
   $('#detail').innerHTML = `
     <button class="x" data-close aria-label="Close">${ICON.x}</button>
     <div class="meta">
@@ -508,12 +525,12 @@ async function openView(t) {
     </div>
     ${srcs.map((u, i) => `<div class="shot" data-i="${i}"><img src="${u}" alt="trade screenshot ${i + 1}">${srcs.length > 1 ? `<span class="shot__n">${i + 1} / ${srcs.length}</span>` : ''}</div>`).join('')}
     <dl>
-      <dt>Reason</dt><dd>${esc(t.reason) || '—'}</dd>
+      ${show.reason ? `<dt>Reason</dt><dd>${esc(t.reason) || '—'}</dd>` : ''}
       <dt>Result</dt><dd><span class="pills">${pills(t)}</span></dd>
-      <dt>Entry</dt><dd>${esc(t.entry) || '—'}</dd>
-      <dt>Risk Reward</dt><dd>Minimum - ${esc(t.rrMin) || '—'} &nbsp;&amp;&nbsp; Maximum - ${esc(t.rrMax) || '—'}</dd>
-      <dt>Fib Level</dt><dd>${esc(t.fib) || '—'}</dd>
-      <dt>Bias</dt><dd><div class="bias-list">${TF.map(k => `<span>${k}</span><span class="${biasOf(t, k)}">${biasOf(t, k) || '—'}</span>`).join('')}</div></dd>
+      ${show.entry ? `<dt>Entry</dt><dd>${esc(t.entry) || '—'}</dd>` : ''}
+      ${show.rr ? `<dt>Risk Reward</dt><dd>Minimum - ${esc(t.rrMin) || '—'} &nbsp;&amp;&nbsp; Maximum - ${esc(t.rrMax) || '—'}</dd>` : ''}
+      ${show.fib ? `<dt>Fib Level</dt><dd>${esc(t.fib) || '—'}</dd>` : ''}
+      ${show.bias.length ? `<dt>Bias</dt><dd><div class="bias-list">${show.bias.map(k => `<span>${k}</span><span class="${biasOf(t, k)}">${biasOf(t, k) || '—'}</span>`).join('')}</div></dd>` : ''}
       ${t.note ? `<dt>Note</dt><dd class="note">${esc(t.note)}</dd>` : ''}
     </dl>
     <div class="foot">
@@ -588,11 +605,11 @@ async function makeBackup(kind) {
   try {
     const opts = {
       folders, trades, getShots, who: me?.displayName || me?.email || '',
-      h: { fmtDate, fmtTime, monthName, rrNum, TF },
+      h: { fmtDate, fmtTime, monthName, rrNum, strategy },
       onProgress: (i, n) => { b.textContent = `Backup ${i}/${n}…`; },
     };
     if (kind === 'pdf') {
-      const f = folder(); if (!f) { toast('Open a month page first'); return; }   const made = await (await import('./pdf.js?v=10')).downloadPdf({ ...opts, folders: [f], trades: trades.filter(t => t.folder === f.id), name: monthName(f.month) });   // only the month on screen, file named after it, e.g. "December 2025.pdf"
+      const f = folder(); if (!f) { toast('Open a month page first'); return; }   const made = await (await import('./pdf.js?v=11')).downloadPdf({ ...opts, folders: [f], trades: trades.filter(t => t.folder === f.id), name: monthName(f.month) });   // only the month on screen, file named after it, e.g. "December 2025.pdf"
       toast(`${made[0] || monthName(f.month)} PDF downloaded`);
     } else {
       await downloadWord({ ...opts, backup: true });
@@ -611,7 +628,7 @@ $('#importFile').addEventListener('change', async e => {
     const head = new TextDecoder().decode(await file.slice(0, 5).arrayBuffer());
     // a backup Word file (.docx is a zip: starts with "PK"), a backup PDF (starts with "%PDF"), or an older .json backup
     const data = head.startsWith('PK') ? await readBackupWord(file)
-      : head.startsWith('%PDF') ? await (await import('./pdf.js?v=10')).readBackupPdf(file)
+      : head.startsWith('%PDF') ? await (await import('./pdf.js?v=11')).readBackupPdf(file)
       : JSON.parse(await file.text());
     const tl = Array.isArray(data) ? data : data.trades;
     if (!Array.isArray(tl)) throw new Error('bad file');
@@ -652,6 +669,7 @@ const FAQ = [
   ['Can I use it on my phone and laptop?', 'Yes. Log in with the same Google account on both and you will see the same trades.'],
   ['What is the difference between Backtest and Journal?', 'Backtest is for trades you practise on old charts. Journal is for your live trades. Each has its own months and win rate.'],
   ['How do I add a trade?', 'Choose Backtest or Journal, open a month or press Create Month, then press New Trade. Fill in the details and save.'],
+  ['My strategy is different. Can I change the New Trade form?', 'Yes. Click your name, then My strategy. Choose what the form asks for and add your own reasons and entry types. Trades you already saved do not change.'],
   ['Why is my trade not saving?', 'A detail is missing. The form marks it in red. Fill it in and save again. If everything is filled, check your internet.'],
   ['Can I change or delete a trade later?', 'Yes. Open the trade and press Edit or Delete. A deleted trade comes back only if you have a backup of it.'],
   ['How is the win rate worked out?', 'TP trades divided by all TP and SL trades. 6 TP and 4 SL is a 60% win rate.'],
@@ -669,6 +687,25 @@ const PAGES = {
     return `<dl class="account__facts">${row('All trades', trades.length)}${row('Backtest', count('Backtest'))}${row('Journal', count('Journal'))}${row('Win rate', tp + sl ? Math.round(tp / (tp + sl) * 100) + '%' : '—')}</dl>
       <p class="account__note">${since ? `Member since ${MONTHS[since.getMonth()]} ${since.getFullYear()}. ` : ''}Your name and photo come from your Google account.</p>`;
   },
+  strategy() {
+    const s = strategy, chip = (k, what, v, on, own) => `<button type="button" class="pick${on ? ' on' : ''}" data-pick="${k}" data-what="${what}" data-v="${esc(v)}" ${own ? `aria-label="Remove ${esc(v)}"` : `role="checkbox" aria-checked="${on}"`}><span class="tick"></span>${esc(v)}${own ? ICON.x : ''}</button>`;
+    const times = k => `<h4>Timeframes</h4><div class="picks">${ALL_TF.map(v => chip(k, 'tfs', v, s[k].tfs.includes(v))).join('')}</div>`;
+    const names = (k, title, eg) => `<h4>${title}</h4><div class="picks">${DEFAULT[k].list.map(v => chip(k, 'list', v, s[k].list.includes(v))).join('')}${s[k].list.filter(v => !DEFAULT[k].list.includes(v)).map(v => chip(k, 'list', v, true, true)).join('')}</div>
+      <form class="own" data-own="${k}"><input aria-label="Add your own" placeholder="Type your own, e.g. ${eg}" maxlength="40" autocomplete="off"><button class="btn">Add</button></form>`;
+    const part = (k, name, hint, body = '') => `<section class="part"><button type="button" class="part__head${s[k].on ? ' on' : ''}" role="checkbox" data-part="${k}" aria-checked="${s[k].on}"><span class="tick"></span><span><b>${name}</b><small>${hint}</small></span></button>${s[k].on ? body : ''}</section>`;
+    return `<p class="account__lead">Choose what New Trade asks you for. Trades you already saved do not change.</p>
+      ${part('reason', 'Reason', 'Why you took the trade.', names('reason', 'Reasons to choose from', 'Order Block') + times('reason'))}
+      ${part('entry', 'Entry', 'What made you enter.', names('entry', 'Entry types to choose from', 'Breakout') + times('entry'))}
+      ${part('bias', 'Bias', 'Bullish or Bearish on each timeframe.', times('bias'))}
+      ${part('fib', 'Fib level', 'The fib level price came to.')}
+      ${part('rr', 'Risk reward', 'Minimum and maximum, like 1:2 and 1:5.')}
+      <p class="account__note">Date, day, time, session, screenshots and TP / SL are always in the form.</p>
+      <button type="button" class="btn" data-strategy-reset>Back to the original form</button>
+      <form class="ask-new"><label for="wish"><b>Need something that is not here?</b></label><p>Write what you want in the New Trade form and send it to us.</p>
+        <textarea id="wish" rows="3" maxlength="1000" placeholder="Example: add a box for lot size"></textarea>
+        <div><button class="btn btn--gold">Send feedback</button><button type="button" class="btn" data-wish-copy>Copy message</button></div>
+        <p>Send opens your email app with the message ready. If nothing opens, copy it and email ${SUPPORT}.</p></form>`;
+  },
   settings: () => CHOICES.map(([k, name, hint, opts]) => `<div class="choice"><div><b id="set-${k}">${name}</b><p>${hint}</p></div>
       <div class="seg" role="group" aria-labelledby="set-${k}">${opts.map(o => `<button type="button" data-set="${k}" data-v="${o}" aria-pressed="${settings[k] === o}"${settings[k] === o ? ' class="on"' : ''}>${o}</button>`).join('')}</div></div>`).join('')
     + '<p class="account__note">Saved on this device.</p>',
@@ -678,13 +715,52 @@ const PAGES = {
 };
 function openAccount(page) {
   $('#accountBody').innerHTML = PAGES[page]();
-  const title = page[0].toUpperCase() + page.slice(1);
+  const title = page === 'strategy' ? 'My strategy' : page[0].toUpperCase() + page.slice(1);
   $('#accountHead').innerHTML = page === 'profile' ? `<div class="who who--big">${who(me)}</div>` : `<h2>${title}</h2>`;
   $('#accountModal .sheet').setAttribute('aria-label', title);
   $('#accountBody').animate?.([{ opacity: 0, transform: 'translateY(6px)' }, { opacity: 1, transform: 'none' }], { duration: matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 200, easing: 'ease-out' });
   $('#accountModal').classList.add('open');
 }
-document.addEventListener('click', e => { const b = e.target.closest('[data-account]'); if (b) { userMenu(false); openAccount(b.dataset.account); } });
+document.addEventListener('click', async e => { const b = e.target.closest('[data-account]'); if (b) { userMenu(false); if (b.dataset.account === 'strategy') await strategyReady; openAccount(b.dataset.account); } });
+// every change on My strategy is saved at once; `focus` = what to select again after the page is redrawn
+function saveStrategy(focus) {
+  const wish = $('#wish')?.value || '';
+  $('#accountBody').innerHTML = PAGES.strategy(); $('#wish').value = wish; if (focus) $(focus)?.focus({ preventScroll: true });
+  S.put({ id: 'strategy', ...strategy }).catch(err => { console.error(err); toast('Could not save. Check your internet and try again.'); });
+}
+$('#accountBody').addEventListener('click', e => {
+  const part = e.target.closest('[data-part]'), pick = e.target.closest('[data-pick]');
+  if (part) { const k = part.dataset.part; strategy[k].on = !strategy[k].on; saveStrategy(`[data-part="${k}"]`); }
+  if (pick) {
+    const { pick: k, what, v } = pick.dataset, now = strategy[k][what], on = !now.includes(v);
+    if (!on && k !== 'reason' && now.length === 1 && !(k === 'entry' && what === 'tfs')) { toast(what === 'tfs' ? 'Keep one timeframe, or switch Bias off' : 'Add another entry type first, or switch Entry off', 3500); return; }
+    const next = on ? [...now, v] : now.filter(x => x !== v), order = what === 'tfs' ? ALL_TF : DEFAULT[k].list;
+    strategy[k][what] = [...order.filter(x => next.includes(x)), ...next.filter(x => !order.includes(x))];
+    saveStrategy(`[data-pick="${k}"][data-what="${what}"][data-v="${CSS.escape(v)}"]`);
+  }
+  if (e.target.closest('[data-strategy-reset]') && confirm('Go back to the original form? Your own reasons and entry types will be removed from the lists. Saved trades do not change.')) { strategy = clean(); saveStrategy(); toast('Original form is back'); }
+});
+$('#accountBody').addEventListener('click', e => {
+  if (!e.target.closest('[data-wish-copy]')) return;
+  const v = $('#wish').value.trim(); if (!v) { $('#wish').focus(); toast('Write your message first'); return; }
+  navigator.clipboard.writeText(v).then(() => toast('Message copied'), () => toast('Could not copy. Select the message and copy it.'));
+});
+$('#accountBody').addEventListener('submit', e => {
+  if (e.target.matches('.ask-new')) {
+    e.preventDefault();
+    const v = $('#wish').value.trim(); if (!v) { $('#wish').focus(); toast('Write your message first'); return; }
+    location.href = `mailto:${SUPPORT}?subject=${encodeURIComponent('Trade Journal feedback')}&body=${encodeURIComponent(v)}`;
+    return;
+  }
+  const k = e.target.dataset.own; if (!k) return;
+  e.preventDefault();
+  const v = e.target.querySelector('input').value.replace(/,/g, ' ').replace(/\s+/g, ' ').trim();   // a comma separates reasons in a saved trade
+  if (!v) return;
+  const known = [...DEFAULT[k].list, ...strategy[k].list].find(x => x.toLowerCase() === v.toLowerCase());
+  if (known && strategy[k].list.includes(known)) { toast(`${known} is already in the list`); return; }
+  strategy[k].list = [...strategy[k].list, known || v];
+  saveStrategy(`[data-own="${k}"] input`);
+});
 $('#accountBody').addEventListener('click', e => {
   const set = e.target.closest('[data-set]');
   if (set) {
@@ -711,6 +787,8 @@ onUser(async u => {
   document.body.classList.toggle('no-snow', settings.snow === 'Off');
   if (settings.first !== 'Last used') { mode = settings.first; localStorage.setItem('tj-mode', mode); }
   $('#userName').textContent = (u.displayName || u.email || '').split(' ')[0];
+  strategy = clean();
+  strategyReady = S.all().then(all => { if (me === u) strategy = clean(all.find(x => x.id === 'strategy')); }).catch(e => console.error(e));
   try { await load(); } catch (e) { console.error(e); toast('Could not load your data. Check your internet and refresh the page.'); }
 });
 $$('[data-login]').forEach(b => b.onclick = () => login().catch(e => { console.error(e); toast('Login failed (' + (e.code || e.message) + ')'); }));

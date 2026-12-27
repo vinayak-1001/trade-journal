@@ -908,3 +908,19 @@ body::before { background:
   .top .actions .btn.user { padding-left: 8px; } .btn.user #userName { max-width: 84px; }
 }
 @media (max-width: 400px) { #exportBtn .usermenu__caret { display: none; } .btn.user #userName { max-width: 62px; } }
+
+/* ---------- My strategy: what New Trade asks for ---------- */
+.account__lead { margin: -8px 0 8px; color: var(--muted); font-size: 15px; line-height: 1.5; }
+.part { padding: 20px 0; border-bottom: 1px solid var(--line); }
+.part__head { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 44px; border: 0; background: none; color: var(--text); text-align: left; } .part__head b { display: block; font-weight: 600; font-size: 17px; } .part__head small { display: block; margin-top: 2px; color: var(--muted); font-size: 14px; line-height: 1.45; }
+.tick { flex: none; display: grid; place-items: center; width: 18px; height: 18px; border: 1.5px solid currentColor; border-radius: 5px; } .on > .tick::after { content: ''; width: 5px; height: 9px; margin-top: -2px; border: solid; border-width: 0 2px 2px 0; transform: rotate(45deg); }
+.part__head .tick { width: 26px; height: 26px; border-radius: 7px; border-color: var(--muted); } .part__head:focus-visible { outline-offset: 6px; } .part__head.on .tick { background: var(--fill); border-color: var(--fill); color: var(--on-fill); } .part__head.on > .tick::after { width: 7px; height: 13px; }
+.part h4 { margin: 18px 0 10px; font-size: 14px; font-weight: 500; color: var(--muted); }
+.picks { display: flex; flex-wrap: wrap; gap: 8px; }
+.pick { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; max-width: 100%; padding: 8px 14px; border: 1px solid var(--line-2); border-radius: 10px; background: none; color: var(--muted); font-size: 14px; font-weight: 500; overflow-wrap: anywhere; text-align: left; transition: background-color .2s, color .2s; }
+.pick:hover { color: var(--text); } .pick.on { background: var(--fill); border-color: var(--fill); color: var(--on-fill); font-weight: 600; } .pick .i { flex: none; width: 14px; height: 14px; }
+.own { display: flex; gap: 8px; margin-top: 10px; } .own input { flex: 1; min-width: 0; min-height: 40px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 10px; background: rgba(255,255,255,.05); color: var(--text); font-size: 15px; outline: none; } .own input:focus { border-color: var(--hi); } .own input::placeholder { color: var(--muted); opacity: .8; }
+[data-strategy-reset] { margin-top: 16px; }
+.ask-new { margin-top: 28px; padding: 20px; border: 1px solid var(--line); border-radius: 14px; background: var(--panel); } .ask-new b { font-weight: 600; font-size: 17px; } .ask-new p { margin-top: 4px; color: var(--muted); font-size: 14px; line-height: 1.5; overflow-wrap: anywhere; }
+.ask-new textarea { display: block; width: 100%; margin: 14px 0 12px; padding: 12px; border: 1px solid var(--line); border-radius: 10px; background: rgba(255,255,255,.05); color: var(--text); font-size: 16px; line-height: 1.5; resize: vertical; outline: none; } .ask-new textarea:focus { border-color: var(--hi); } .ask-new div { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+.lvl:only-child:has(> select.hidden) { grid-template-columns: 1fr !important; } .lvl:has(> select.hidden) { grid-template-columns: 44px 1fr 40px !important; }

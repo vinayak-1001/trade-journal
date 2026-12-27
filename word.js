@@ -7,7 +7,8 @@
    (Word keeps these parts when the file is opened and saved). Screenshots are stored only once, as the
    document's own pictures; the data says which picture belongs to which trade (by picture order), so
    readBackupWord() can bring every trade and its exact screenshots back. */
-import { summarize, winRate, bestOf, TFS, SESSIONS, SETUPS, TYPES, FIBS, resultsOf } from './stats.js?v=6';
+import { summarize, winRate, bestOf, SESSIONS, FIBS, resultsOf, entryLabel } from './stats.js?v=7';
+import { fieldsOf } from './strategy.js?v=1';
 const DOCX = 'https://cdn.jsdelivr.net/npm/docx@9.5.1/+esm';
 const JSZIP = 'https://cdn.jsdelivr.net/npm/jszip@3.10.1/+esm';
 const NS = 'urn:trade-journal:backup';
@@ -73,7 +74,8 @@ export async function downloadWord({ folders, trades, getShots, who, h, onProgre
   const W5 = [Math.round(TEXT_W * .32), ...Array(4).fill(Math.round(TEXT_W * .17))];
   const modes = ['Backtest', 'Journal'].filter(m => trades.some(t => t.mode === m && folders.some(f => f.id === t.folder)));
   for (const [k, m] of modes.entries()) {
-    const sum = summarize(trades.filter(t => t.mode === m && folders.some(f => f.id === t.folder)));
+    const sum = summarize(trades.filter(t => t.mode === m && folders.some(f => f.id === t.folder)), h.strategy), sh = sum.show;
+    const wide = n => [Math.round(TEXT_W * .3), ...Array(n).fill(Math.round(TEXT_W * .7 / n))];
     const a = sum.all, open = a.n - a.tp - a.sl;
     body.push(new Paragraph({ heading: HeadingLevel.HEADING_1, pageBreakBefore: k > 0, children: [txt(`${m === 'Journal' ? 'Journal (Live)' : 'Backtest'} · Summary`)] }));
     body.push(sTable(['Total Trades', 'TP', 'SL', 'Win Rate', 'No result yet'], [[
@@ -81,18 +83,18 @@ export async function downloadWord({ folders, trades, getShots, who, h, onProgre
       { runs: [txt(winRate(a) === null ? '—' : winRate(a) + '%', { bold: true, size: 28 })] }, { runs: [txt(open, { size: 28, color: MUTED })] }]], Array(5).fill(Math.floor(TEXT_W / 5))));
     body.push(sHead('Session'), sTable(['Session', 'Trades', 'TP', 'SL', 'Win Rate'], plainRows(SESSIONS, sum.session), W5));
     body.push(sHead('Day'), sTable(['Day', 'Trades', 'TP', 'SL', 'Win Rate'], plainRows(Object.keys(sum.day), sum.day), W5));
-    body.push(sHead('Fib Level'), sTable(['Fib Level', 'Trades', 'TP', 'SL', 'Win Rate'], plainRows(FIBS, sum.fib), W5));   // one row per Fib button
-    const W6 = [Math.round(TEXT_W * .24), ...Array(4).fill(Math.round(TEXT_W * .15)), Math.round(TEXT_W * .16)];
-    const bestSetup = bestOf(SETUPS.map(([n]) => sum.setup[n].all));
-    const setupRows = SETUPS.map(([n]) => { const fill = sum.setup[n].all === bestSetup ? BEST : null;
-      return [{ runs: [txt(n, { bold: true })], fill }, ...TFS.map(tf => ({ runs: cellRuns(sum.setup[n][tf]), fill })), { runs: cellRuns(sum.setup[n].all, { bold: true }), fill }]; });
-    body.push(sHead('Setup', 'read from Reason · each box: trades · TP-SL, then win rate · Overall counts each trade once'), sTable(['Setup', ...TFS, 'Overall'], setupRows, W6));
-    if (sum.unmatched.length) body.push(new Paragraph({ spacing: { before: 60 }, children: [txt(`Not matched: ${sum.unmatched.length} trade${sum.unmatched.length > 1 ? 's' : ''} whose Reason has no setup with a timeframe (Trade No ${sum.unmatched.map(t => t.no).join(', ')})`, { size: 18, color: MUTED })] }));
-    const W7 = [Math.round(TEXT_W * .2), ...Array(5).fill(Math.round(TEXT_W * .16))];
-    const bestType = bestOf(TYPES.map(n => sum.engulf[n].all));
-    const typeRows = TYPES.map(n => { const fill = sum.engulf[n].all === bestType ? BEST : null;
-      return [{ runs: [txt(n, { bold: true })], fill }, { runs: cellRuns(sum.engulf[n].all, { bold: true }), fill }, ...TFS.map(tf => ({ runs: cellRuns(sum.engulf[n][tf]), fill }))]; });
-    body.push(sHead('Engulfing', 'read from Entry'), sTable(['Type', 'All', ...TFS], typeRows, W7));
+    if (sh.fib) body.push(sHead('Fib Level'), sTable(['Fib Level', 'Trades', 'TP', 'SL', 'Win Rate'], plainRows(FIBS, sum.fib), W5));   // one row per Fib button
+    const W6 = sh.setupTfs.length === 4 ? [Math.round(TEXT_W * .24), ...Array(4).fill(Math.round(TEXT_W * .15)), Math.round(TEXT_W * .16)] : wide(sh.setupTfs.length + 1);
+    const bestSetup = bestOf(sh.setups.map(n => sum.setup[n].all));
+    const setupRows = sh.setups.map(n => { const fill = sum.setup[n].all === bestSetup ? BEST : null;
+      return [{ runs: [txt(n, { bold: true })], fill }, ...sh.setupTfs.map(tf => ({ runs: cellRuns(sum.setup[n][tf]), fill })), { runs: cellRuns(sum.setup[n].all, { bold: true }), fill }]; });
+    if (sh.setup && sh.setups.length) body.push(sHead('Setup', 'read from Reason · each box: trades · TP-SL, then win rate · Overall counts each trade once'), sTable(['Setup', ...sh.setupTfs, 'Overall'], setupRows, W6));
+    if (sh.setup && sum.unmatched.length) body.push(new Paragraph({ spacing: { before: 60 }, children: [txt(`Not matched: ${sum.unmatched.length} trade${sum.unmatched.length > 1 ? 's' : ''} whose Reason has no setup with a timeframe (Trade No ${sum.unmatched.map(t => t.no).join(', ')})`, { size: 18, color: MUTED })] }));
+    const W7 = sh.entryTfs.length === 4 ? [Math.round(TEXT_W * .2), ...Array(5).fill(Math.round(TEXT_W * .16))] : wide(sh.entryTfs.length + 1);
+    const bestType = bestOf(sh.entries.map(n => sum.engulf[n].all));
+    const typeRows = sh.entries.map(n => { const fill = sum.engulf[n].all === bestType ? BEST : null;
+      return [{ runs: [txt(entryLabel(n, sh), { bold: true })], fill }, { runs: cellRuns(sum.engulf[n].all, { bold: true }), fill }, ...sh.entryTfs.map(tf => ({ runs: cellRuns(sum.engulf[n][tf]), fill }))]; });
+    if (sh.entry) body.push(sHead(sh.entryTitle, 'read from Entry'), sTable(['Type', 'All', ...sh.entryTfs], typeRows, W7));
     body.push(new Paragraph({ spacing: { before: 80 }, children: [txt('Gold = the best win rate in that table. Win rate = TP ÷ (TP + SL); trades with no result are not counted in it.', { size: 18, color: MUTED, italics: true })] }));
   }
   const refs = new Map();   // trade id -> its screenshots: { i: picture number, type } or { src } (backup only)
@@ -118,6 +120,7 @@ export async function downloadWord({ folders, trades, getShots, who, h, onProgre
 
     for (const [i, t] of ts.entries()) {
       onProgress?.(++done, total);
+      const has = fieldsOf(t, h.strategy);   // what the user's strategy asks for, and anything this trade has
       body.push(new Paragraph({ heading: HeadingLevel.HEADING_2, pageBreakBefore: i > 0, children: [txt(`Trade no- ${t.no}`)] }));
       // details first: Trade No, Date and Day side by side, then one field per row, label on the left, value on the right
       body.push(details([
@@ -127,15 +130,15 @@ export async function downloadWord({ folders, trades, getShots, who, h, onProgre
       ], [
         ['Time', [txt(h.fmtTime(t.time) || '—')]],
         ['Session', [txt(t.session || '—')]],
-        ['Reason', lines(t.reason)],
-        ['Entry', lines(t.entry)],
+        has.reason && ['Reason', lines(t.reason)],
+        has.entry && ['Entry', lines(t.entry)],
         ['Result', resultsOf(t).flatMap((x, j) => [...(j ? [txt('   ·   ')] : []), ...(x.name ? [txt(x.name + '\u00A0', { bold: true })] : []), resultRun(x.result)])],   // "TP", or "M30 TP · M15 SL"
-        ['Risk Reward', [txt(`Minimum - ${t.rrMin || '—'}   &   Maximum - ${t.rrMax || '—'}`)]],
-        ['Fib Level', [txt(t.fib || '—')]],
-        // all four timeframes on one line; a no-break space keeps each timeframe next to its value
-        ['Bias', h.TF.flatMap((k, j) => [txt(`${j ? '   ·   ' : ''}${k}\u00A0`, { bold: true }), txt(['Bullish', 'Bearish'].includes(t.bias?.[k]) ? t.bias[k] : '—')])],
+        has.rr && ['Risk Reward', [txt(`Minimum - ${t.rrMin || '—'}   &   Maximum - ${t.rrMax || '—'}`)]],
+        has.fib && ['Fib Level', [txt(t.fib || '—')]],
+        // all timeframes on one line; a no-break space keeps each timeframe next to its value
+        has.bias.length && ['Bias', has.bias.flatMap((k, j) => [txt(`${j ? '   ·   ' : ''}${k}\u00A0`, { bold: true }), txt(['Bullish', 'Bearish'].includes(t.bias?.[k]) ? t.bias[k] : '—')])],
         ...(t.note ? [['Note', lines(t.note)]] : []),   // only when the trade has a note
-      ]));
+      ].filter(Boolean)));
 
       // then the screenshots, each at full page width
       const own = [], srcs = await getShots(t);
