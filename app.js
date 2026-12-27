@@ -722,11 +722,29 @@ function openAccount(page) {
   $('#accountModal').classList.add('open');
 }
 document.addEventListener('click', async e => { const b = e.target.closest('[data-account]'); if (b) { userMenu(false); if (b.dataset.account === 'strategy') await strategyReady; openAccount(b.dataset.account); } });
+// The choices live in the user's account. This browser keeps a copy too, so a bad connection never brings the original
+// form back, and a change made without internet is sent to the account the next time the site opens.
+const copyKey = () => 'tj-strategy-' + me.uid;
+const readCopy = () => { try { return JSON.parse(localStorage.getItem(copyKey())); } catch { return null; } };
+const writeCopy = (s, unsent) => { try { localStorage.setItem(copyKey(), JSON.stringify({ s, unsent })); } catch { /* storage is blocked: the account still has it */ } };
+async function putStrategy() {
+  const u = me, sent = JSON.stringify(strategy);
+  writeCopy(strategy, true);
+  await S.put({ id: 'strategy', ...strategy });
+  if (me === u && JSON.stringify(strategy) === sent) writeCopy(strategy, false);
+}
+async function loadStrategy(u) {
+  const copy = readCopy();
+  strategy = clean(copy?.s);
+  if (copy?.unsent) { putStrategy().catch(e => console.error(e)); return; }
+  const saved = (await S.all()).find(x => x.id === 'strategy');
+  if (me === u && saved) { strategy = clean(saved); writeCopy(strategy, false); }
+}
 // every change on My strategy is saved at once; `focus` = what to select again after the page is redrawn
 function saveStrategy(focus) {
   const wish = $('#wish')?.value || '';
   $('#accountBody').innerHTML = PAGES.strategy(); $('#wish').value = wish; if (focus) $(focus)?.focus({ preventScroll: true });
-  S.put({ id: 'strategy', ...strategy }).catch(err => { console.error(err); toast('Could not save. Check your internet and try again.'); });
+  putStrategy().catch(err => { console.error(err); toast('Could not save. Check your internet and try again.'); });
 }
 $('#accountBody').addEventListener('click', e => {
   const part = e.target.closest('[data-part]'), pick = e.target.closest('[data-pick]');
@@ -787,8 +805,7 @@ onUser(async u => {
   document.body.classList.toggle('no-snow', settings.snow === 'Off');
   if (settings.first !== 'Last used') { mode = settings.first; localStorage.setItem('tj-mode', mode); }
   $('#userName').textContent = (u.displayName || u.email || '').split(' ')[0];
-  strategy = clean();
-  strategyReady = S.all().then(all => { if (me === u) strategy = clean(all.find(x => x.id === 'strategy')); }).catch(e => console.error(e));
+  strategyReady = loadStrategy(u).catch(e => console.error(e));
   try { await load(); } catch (e) { console.error(e); toast('Could not load your data. Check your internet and refresh the page.'); }
 });
 $$('[data-login]').forEach(b => b.onclick = () => login().catch(e => { console.error(e); toast('Login failed (' + (e.code || e.message) + ')'); }));
