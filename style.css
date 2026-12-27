@@ -924,3 +924,11 @@ body::before { background:
 .ask-new { margin-top: 28px; padding: 20px; border: 1px solid var(--line); border-radius: 14px; background: var(--panel); } .ask-new b { font-weight: 600; font-size: 17px; } .ask-new p { margin-top: 4px; color: var(--muted); font-size: 14px; line-height: 1.5; overflow-wrap: anywhere; }
 .ask-new textarea { display: block; width: 100%; margin: 14px 0 12px; padding: 12px; border: 1px solid var(--line); border-radius: 10px; background: rgba(255,255,255,.05); color: var(--text); font-size: 16px; line-height: 1.5; resize: vertical; outline: none; } .ask-new textarea:focus { border-color: var(--hi); } .ask-new div { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
 .lvl:only-child:has(> select.hidden) { grid-template-columns: 1fr !important; } .lvl:has(> select.hidden) { grid-template-columns: 44px 1fr 40px !important; }
+
+/* ---------- Pips: under TP a green +, under SL a red - ---------- */
+.pipboxes { display: flex; gap: 8px; margin-top: 6px; }
+.pipbox { flex: 1 1 0; min-width: 0; display: flex; align-items: center; gap: 6px; min-height: 34px; padding: 0 10px; border: 1px solid var(--line-2); border-radius: 8px; transition: opacity .2s, border-color .2s; } .pipbox.off { opacity: .45; } .pipbox.off:focus-within { opacity: 1; }
+#form .pipbox.TP { color: var(--tp); } #form .pipbox.SL { color: var(--sl); } .pipbox b { font-weight: 600; font-size: 15px; } .pipbox span { color: var(--muted); font-size: 12px; } .pipbox:focus-within { border-color: currentColor; }
+#form .pipbox input { flex: 1; min-width: 0; width: 100%; min-height: 0; padding: 4px 0; border: 0; border-radius: 0; background: none !important; box-shadow: none !important; backdrop-filter: none; color: inherit; font-size: 14px; font-weight: 600; outline: none; }
+.pilled { display: inline-flex; flex-direction: column; align-items: center; gap: 3px; } .pips { font-size: 12px; font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; } .pips.TP { color: var(--tp); } .pips.SL { color: var(--sl); }
+@media (max-width: 760px) { .pipbox { min-height: 40px; } #form .pipbox input { font-size: 16px; } }   /* 16px: the iPhone does not zoom in */

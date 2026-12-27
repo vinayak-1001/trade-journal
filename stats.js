@@ -3,7 +3,7 @@
    timeframe may be written either way round: H1 = 1H, H4 = 4H, M15 = 15M, M5 = 5M.
    Win rate = TP / (TP + SL); a trade with no result yet is counted as a trade but not in the win rate. */
 
-import { ALL_TF, ENGULF, clean, isDefault } from './strategy.js?v=1';
+import { ALL_TF, ENGULF, clean, isDefault } from './strategy.js?v=2';
 
 export const TFS = ['H4', 'H1', 'M15', 'M5'];
 export const SESSIONS = ['Asian', 'London', 'New York'];
@@ -46,10 +46,12 @@ export function engulfOf(entry) {
 // Results of a trade: one per entry when it has several (t.results, in the order of Entry), else the single t.result.
 // Each is named after its entry's timeframe: "M30", "M15"; two entries on one timeframe become "M15 E1", "M15 E2".
 export const entryNames = tfs => tfs.map((tf, i) => !tf ? 'E' + (i + 1) : tfs.filter(x => x === tf).length > 1 ? `${tf} E${i + 1}` : tf);
+// saved as 45 or -20, one per result -> "+45 pips", "-20 pips"
+const pipsText = p => typeof p === 'number' ? `${p < 0 ? '-' : '+'}${Math.abs(p)} pips` : '';
 export function resultsOf(t) {
-  if (!(t.results?.length > 1)) return [{ name: '', result: t.result || '' }];
+  if (!(t.results?.length > 1)) return [{ name: '', result: t.result || '', pips: pipsText(t.pips?.[0]) }];
   const parts = String(t.entry || '').split(','), names = entryNames(t.results.map((_, i) => (String(parts[i] || '').match(/\b(M1|M3|M5|M15|M30|H1|H4|1D|1W)\b/) || [])[1] || ''));
-  return t.results.map((result, i) => ({ name: names[i], result }));
+  return t.results.map((result, i) => ({ name: names[i], result, pips: pipsText(t.pips?.[i]) }));
 }
 // the whole trade counts as TP when at least one entry hit TP, and as SL when every entry hit SL
 export const overall = results => results.includes('TP') ? 'TP' : results.length && results.every(r => r === 'SL') ? 'SL' : '';

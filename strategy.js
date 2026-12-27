@@ -9,6 +9,7 @@ export const DEFAULT = {
   reason: { on: true, list: LEVELS, tfs: FORM_TF },
   entry: { on: true, list: ENGULF, tfs: FORM_TF },
   rr: { on: true },
+  pips: { on: false },
   fib: { on: true },
   bias: { on: true, tfs: ['M15', 'H1', 'H4', '1D'] },
 };
@@ -33,6 +34,7 @@ export const fieldsOf = (t, s) => ({
   reason: s.reason.on || !!t?.reason,
   entry: s.entry.on || !!t?.entry,
   rr: s.rr.on || !!(t?.rrMin || t?.rrMax),
+  pips: s.pips.on || !!t?.pips?.some(p => p !== ''),
   fib: s.fib.on || !!t?.fib,
   bias: [...ALL_TF].reverse().filter(k => (s.bias.on && s.bias.tfs.includes(k)) || biased(t, k)),   // 1D first, as before
 });

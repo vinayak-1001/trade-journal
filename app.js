@@ -1,8 +1,8 @@
 /* Trade Journal — month-wise pages. Data is saved online in the signed-in user's account (see cloud.js), screenshots included. */
 import { onUser, login, logout, store, getShots, putTrade, delTrade } from './cloud.js';
-import { downloadWord, readBackupWord } from './word.js?v=17';
-import { resultsOf, entryNames, overall, SETUPS } from './stats.js?v=7';
-import { ALL_TF, LEVELS, ENGULF, DEFAULT, clean, fieldsOf } from './strategy.js?v=1';
+import { downloadWord, readBackupWord } from './word.js?v=18';
+import { resultsOf, entryNames, overall, SETUPS } from './stats.js?v=8';
+import { ALL_TF, LEVELS, ENGULF, DEFAULT, clean, fieldsOf } from './strategy.js?v=2';
 const BIAS = ['Bullish', 'Bearish'];
 // line icons (lucide, 16px, 1.5 stroke) used in buttons the script writes
 const SVG = '<svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">';
@@ -43,7 +43,8 @@ const fmtTime = t => { if (!t) return ''; let [h, m] = t.split(':').map(Number);
 const monthName = ym => { const [y, m] = ym.split('-'); return `${MONTHS[+m - 1]} ${y}`; };
 const rrNum = s => { const m = String(s || '').match(/([\d.]+)\s*$/); return m ? parseFloat(m[1]) : NaN; };
 // "TP", or one per entry: "M30 TP" "M15 SL"
-const pills = t => resultsOf(t).map(x => `<span class="pill ${esc(x.result)}">${esc([x.name, x.result || '—'].filter(Boolean).join(' '))}</span>`).join('');
+const pills = t => resultsOf(t).map(x => { const pill = `<span class="pill ${esc(x.result)}">${esc([x.name, x.result || '—'].filter(Boolean).join(' '))}</span>`;
+  return x.pips ? `<span class="pilled">${pill}<span class="pips ${esc(x.result)}">${esc(x.pips)}</span></span>` : pill; }).join('');
 const folder = () => folders.find(f => f.id === current);
 const setCurrent = id => { current = id; id ? localStorage.setItem('tj-folder', id) : localStorage.removeItem('tj-folder'); };
 
@@ -130,7 +131,7 @@ document.addEventListener('click', e => {
   b.parentElement.querySelectorAll('button').forEach(x => x.classList.remove('on'));
   if (!on || k === 'fmode') b.classList.add('on');   // click again to clear (except type)
   if (k === 'fib') showFibOther();
-  if (k.startsWith('res-')) resultRows()[+k.slice(4)].dataset.res = getSeg(k);   // each entry row remembers its own result
+  if (k.startsWith('res-')) { resultRows()[+k.slice(4)].dataset.res = getSeg(k); showPips(); }   // each entry row remembers its own result
 });
 
 // Fib Level: two ranges, Deep Discount or Major Liquidity. An older saved value (None, a typed level)
@@ -211,6 +212,7 @@ async function openForm(t) {
   part(f.reason.closest('.f'), show.reason); part(f.entry.closest('.f'), show.entry);
   part(f.rrMin.closest('.f'), show.rr); part(f.rrMax.closest('.f'), show.rr); part($('.seg[data-k="fib"]').closest('.f'), show.fib);
   part($('#biasGrid').previousElementSibling, show.bias.length); part($('#biasGrid'), show.bias.length); biasRows(show.bias);
+  pipsOn = show.pips;
   $('#formTitle').textContent = (t ? `Edit Trade #${t.no}` : 'New Trade') + ` · ${monthName(fo.month)}`;
   const nextNo = Math.max(0, ...trades.filter(x => x.folder === fo.id).map(x => +x.no || 0)) + 1;
   const today = new Date().toISOString().slice(0, 10);
@@ -322,7 +324,29 @@ function renderResults() {
   $('#results').innerHTML = rows.map((r, i) => `<div class="res"><div class="seg" data-k="res-${i}">`
     + ['TP', 'SL'].map(v => `<button type="button" data-v="${v}">${[names[i], v].filter(Boolean).join(' ')}</button>`).join('') + '</div></div>').join('');
   rows.forEach((r, i) => setSeg('res-' + i, r.dataset.res || ''));
+  showPips();
 }
+// Pips, only when the user switched it on in My strategy, and never required: a small box under TP (+) and one
+// under SL (-). Typing in a box also picks that result.
+let pipsOn = false;
+function showPips() {
+  resultRows().forEach((r, i) => {
+    const el = $$('#results .res')[i];
+    if (!pipsOn) return;
+    if (!el.querySelector('.pipboxes')) el.insertAdjacentHTML('beforeend', `<div class="pipboxes">${['TP', 'SL'].map(v => `<label class="pipbox ${v}"><b>${v === 'TP' ? '+' : '−'}</b><input inputmode="decimal" autocomplete="off" maxlength="7" placeholder="0" aria-label="${v === 'TP' ? 'Pips won' : 'Pips lost'}" data-pipno="${i}" data-side="${v}"><span>pips</span></label>`).join('')}</div>`);
+    el.querySelectorAll('[data-side]').forEach(b => { const mine = b.dataset.side === r.dataset.res, v = mine ? r.dataset.pips || '' : '';
+      if (b.value !== v) b.value = v; b.parentElement.classList.toggle('off', !!r.dataset.res && !mine); });
+  });
+}
+$('#results').addEventListener('input', e => {
+  if (!e.target.dataset.pipno) return;
+  const v = e.target.value.replace(',', '.').replace(/[^\d.]/g, '').replace(/(\..*)\./g, '$1');   // the sign comes from TP / SL
+  if (v !== e.target.value) e.target.value = v;
+  const i = +e.target.dataset.pipno, r = resultRows()[i], side = e.target.dataset.side;
+  if (!v && r.dataset.res !== side) return;
+  r.dataset.pips = v; r.dataset.res = side; setSeg('res-' + i, side); showPips();
+});
+const pipsOf = r => /\d/.test(r.dataset.pips || '') ? +r.dataset.pips * (r.dataset.res === 'SL' ? -1 : 1) || 0 : '';
 function setEntries(entry, t) {
   $('#entries').innerHTML = '';
   const parts = String(entry || '').split(/\s*,\s*/).filter(Boolean), many = parts.length > 1 && t?.results?.length === parts.length;
@@ -335,7 +359,8 @@ function setEntries(entry, t) {
   $('#entryOld').textContent = 'Saved entry: ' + entryOld;
   // saved results go back to their entries; a trade saved with several entries but one result asks for each one
   const rows = $$('#entries .lvl');
-  rows.forEach((r, i) => { r.dataset.res = rows.length > 1 ? t?.results?.[i] || '' : t?.result || ''; });
+  rows.forEach((r, i) => { r.dataset.res = rows.length > 1 ? t?.results?.[i] || '' : t?.result || '';
+    const p = t?.pips?.[i]; r.dataset.pips = typeof p === 'number' ? Math.abs(p) : ''; });
   entriesChanged();
   $('#form').entry.value = entry || '';   // nothing changes until an entry is edited
 }
@@ -452,6 +477,7 @@ $('#form').addEventListener('submit', async e => {
     folder: fo.id, mode: fo.mode,
     no: +f.no.value, date: f.date.value, day: f.day.value, time: f.time.value,
     session: getSeg('session'), result: overall(results), ...(results.length > 1 ? { results } : {}),   // results: one per entry
+    ...(resultRows().some(r => pipsOf(r) !== '') ? { pips: resultRows().map(pipsOf) } : {}),   // 45 or -20, one per result
     reason: f.reason.value.trim(), entry: f.entry.value.trim(),
     rrMin: f.rrMin.value.trim(), rrMax: f.rrMax.value.trim(), fib: getFib(),
     note: f.note.value.trim(),   // optional: an empty note never blocks saving
@@ -609,7 +635,7 @@ async function makeBackup(kind) {
       onProgress: (i, n) => { b.textContent = `Backup ${i}/${n}…`; },
     };
     if (kind === 'pdf') {
-      const f = folder(); if (!f) { toast('Open a month page first'); return; }   const made = await (await import('./pdf.js?v=11')).downloadPdf({ ...opts, folders: [f], trades: trades.filter(t => t.folder === f.id), name: monthName(f.month) });   // only the month on screen, file named after it, e.g. "December 2025.pdf"
+      const f = folder(); if (!f) { toast('Open a month page first'); return; }   const made = await (await import('./pdf.js?v=12')).downloadPdf({ ...opts, folders: [f], trades: trades.filter(t => t.folder === f.id), name: monthName(f.month) });   // only the month on screen, file named after it, e.g. "December 2025.pdf"
       toast(`${made[0] || monthName(f.month)} PDF downloaded`);
     } else {
       await downloadWord({ ...opts, backup: true });
@@ -628,7 +654,7 @@ $('#importFile').addEventListener('change', async e => {
     const head = new TextDecoder().decode(await file.slice(0, 5).arrayBuffer());
     // a backup Word file (.docx is a zip: starts with "PK"), a backup PDF (starts with "%PDF"), or an older .json backup
     const data = head.startsWith('PK') ? await readBackupWord(file)
-      : head.startsWith('%PDF') ? await (await import('./pdf.js?v=11')).readBackupPdf(file)
+      : head.startsWith('%PDF') ? await (await import('./pdf.js?v=12')).readBackupPdf(file)
       : JSON.parse(await file.text());
     const tl = Array.isArray(data) ? data : data.trades;
     if (!Array.isArray(tl)) throw new Error('bad file');
@@ -699,6 +725,7 @@ const PAGES = {
       ${part('bias', 'Bias', 'Bullish or Bearish on each timeframe.', times('bias'))}
       ${part('fib', 'Fib level', 'The fib level price came to.')}
       ${part('rr', 'Risk reward', 'Minimum and maximum, like 1:2 and 1:5.')}
+      ${part('pips', 'Pips', 'Small boxes under TP and SL. You can leave them empty.')}
       <p class="account__note">Date, day, time, session, screenshots and TP / SL are always in the form.</p>
       <button type="button" class="btn" data-strategy-reset>Back to the original form</button>
       <form class="ask-new"><label for="wish"><b>Need something that is not here?</b></label><p>Write what you want in the New Trade form and send it to us.</p>

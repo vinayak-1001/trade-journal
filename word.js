@@ -7,8 +7,8 @@
    (Word keeps these parts when the file is opened and saved). Screenshots are stored only once, as the
    document's own pictures; the data says which picture belongs to which trade (by picture order), so
    readBackupWord() can bring every trade and its exact screenshots back. */
-import { summarize, winRate, bestOf, SESSIONS, FIBS, resultsOf, entryLabel } from './stats.js?v=7';
-import { fieldsOf } from './strategy.js?v=1';
+import { summarize, winRate, bestOf, SESSIONS, FIBS, resultsOf, entryLabel } from './stats.js?v=8';
+import { fieldsOf } from './strategy.js?v=2';
 const DOCX = 'https://cdn.jsdelivr.net/npm/docx@9.5.1/+esm';
 const JSZIP = 'https://cdn.jsdelivr.net/npm/jszip@3.10.1/+esm';
 const NS = 'urn:trade-journal:backup';
@@ -132,7 +132,7 @@ export async function downloadWord({ folders, trades, getShots, who, h, onProgre
         ['Session', [txt(t.session || '—')]],
         has.reason && ['Reason', lines(t.reason)],
         has.entry && ['Entry', lines(t.entry)],
-        ['Result', resultsOf(t).flatMap((x, j) => [...(j ? [txt('   ·   ')] : []), ...(x.name ? [txt(x.name + '\u00A0', { bold: true })] : []), resultRun(x.result)])],   // "TP", or "M30 TP · M15 SL"
+        ['Result', resultsOf(t).flatMap((x, j) => [...(j ? [txt('   ·   ')] : []), ...(x.name ? [txt(x.name + '\u00A0', { bold: true })] : []), resultRun(x.result), ...(x.pips ? [txt(`\u00A0\u00A0${x.pips.replace(' ', '\u00A0')}`, { bold: true, color: x.result === 'TP' ? TP : SL })] : [])])],   // "TP", or "M30 TP · M15 SL"
         has.rr && ['Risk Reward', [txt(`Minimum - ${t.rrMin || '—'}   &   Maximum - ${t.rrMax || '—'}`)]],
         has.fib && ['Fib Level', [txt(t.fib || '—')]],
         // all timeframes on one line; a no-break space keeps each timeframe next to its value

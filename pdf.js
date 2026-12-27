@@ -2,8 +2,8 @@
    ("Live Journal"). Each has the same pages as the Word backup for its part (summary first, then every month and
    trade with its screenshots), plus that part's backup data attached inside as "trade-journal-backup.json", so
    readBackupPdf() can bring its trades and screenshots back. pdf-lib is loaded only when it is needed. */
-import { summarize, winRate, bestOf, SESSIONS, FIBS, resultsOf, entryLabel } from './stats.js?v=7';
-import { fieldsOf } from './strategy.js?v=1';
+import { summarize, winRate, bestOf, SESSIONS, FIBS, resultsOf, entryLabel } from './stats.js?v=8';
+import { fieldsOf } from './strategy.js?v=2';
 const PDFLIB = 'https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/+esm';
 const ATTACH = 'trade-journal-backup.json';
 const PART = { Backtest: { title: 'Backtest Journal', file: 'backtest' }, Journal: { title: 'Live Journal', file: 'live' } };
@@ -157,7 +157,7 @@ async function makePdf(lib, { m, folders, trades, getShots, who, h, step }) {
       const lab = (k, w) => ({ lines: [L(k, { font: F.b, color: C.muted })], w, fill: C.label, pad: 5 });
       row([lab('Trade No', LW), { lines: [L(t.no ?? '—', { font: F.b })], w: NW, pad: 5 }, lab('Date', DLW), { lines: [L(h.fmtDate(t.date) || '—')], w: DW, pad: 5 }, lab('Day', DYW), { lines: [L(t.day || '—')], w: DYV, pad: 5 }]);
       // one coloured line per result: "TP", or "M30 TP" and "M15 SL" when the trade has several entries
-      const res = resultsOf(t).map(x => L([x.name, x.result || '—'].filter(Boolean).join(' '), { font: F.b, color: x.result === 'TP' ? C.tp : x.result === 'SL' ? C.sl : C.text }));
+      const res = resultsOf(t).map(x => L([x.name, x.result || '—', x.pips && `  ${x.pips}`].filter(Boolean).join(' '), { font: F.b, color: x.result === 'TP' ? C.tp : x.result === 'SL' ? C.sl : C.text }));
       const has = fieldsOf(t, h.strategy);   // what the user's strategy asks for, and anything this trade has
       [['Time', t.time || '—'], ['Session', t.session || '—'], has.reason && ['Reason', t.reason || '—'], has.entry && ['Entry', t.entry || '—'], ['Result', res],
         has.rr && ['Risk Reward', `Minimum - ${t.rrMin || '—'}   &   Maximum - ${t.rrMax || '—'}`], has.fib && ['Fib Level', t.fib || '—'],
