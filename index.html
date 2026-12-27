@@ -10,7 +10,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@600;700&amp;family=Space+Grotesk:wght@700&amp;family=Work+Sans:wght@400..700&amp;display=swap">
-<link rel="stylesheet" href="style.css?v=57">
+<link rel="stylesheet" href="style.css?v=58">
 <link rel="stylesheet" href="home.css?v=5">
 </head>
 <body class="booting">
@@ -89,9 +89,15 @@
           <h1 class="page-title" id="pageTitle">—</h1>
         </div>
         <div class="actions">
+          <button class="btn" id="editFolderBtn">Edit Month</button>
           <button class="btn btn--danger" id="delFolderBtn">Delete Month</button>
           <button class="btn btn--gold" id="addBtn"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg>New Trade</button>
         </div>
+      </div>
+      <div class="undo hidden" id="undoBar">
+        <span id="undoText"></span>
+        <button type="button" class="btn" id="undoBtn">Undo</button>
+        <button type="button" class="undo__x" id="undoHide" aria-label="Hide this message" title="Hide this message"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
       </div>
 
       <div class="bar">
@@ -126,10 +132,10 @@
 <div class="modal" id="folderModal">
   <div class="sheet small">
     <button class="x" data-close aria-label="Close"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
-    <h2>Create Month</h2>
+    <h2 id="folderTitle">Create Month</h2>
     <form class="form" id="folderForm">
-      <div class="f c4"><label>Which month is this data for?</label><input name="month" type="month" required></div>
-      <div class="f c4"><label>Type</label>
+      <div class="f c4"><label>Which month is this data for?</label><input name="month" type="month" required><p class="fhint hidden" id="folderHint">The dates of its trades change to this month too.</p></div>
+      <div class="f c4" id="folderType"><label>Type</label>
         <div class="seg" data-k="fmode"><button type="button" data-v="Backtest">Backtest</button><button type="button" data-v="Journal">Journal (Live)</button></div>
       </div>
       <div class="form-foot">
@@ -219,6 +225,16 @@
   </div>
 </dialog>
 
+<!-- Asked twice when a month is changed to one that already has a page -->
+<dialog class="sheet ask" id="mergeAsk" aria-labelledby="mergeAskTitle" aria-describedby="mergeAskText">
+  <h2 id="mergeAskTitle"></h2>
+  <p id="mergeAskText"></p>
+  <div class="form-foot">
+    <button type="button" class="btn btn--gold" id="mergeAskNo" autofocus>No, go back</button>
+    <button type="button" class="btn btn--danger" id="mergeAskYes"></button>
+  </div>
+</dialog>
+
 <!-- Account (opened from the name menu): Profile, Settings, Help -->
 <div class="modal" id="accountModal">
   <div class="sheet account" role="dialog" aria-modal="true" aria-label="Account">
@@ -236,7 +252,7 @@
 <div class="lightbox" id="lightbox"><img alt=""></div>
 <div class="toast" id="toast"></div>
 
-<script type="module" src="app.js?v=45"></script>
+<script type="module" src="app.js?v=46"></script>
 <script type="module" src="home.js?v=3"></script>
 <script type="module" src="waves.js?v=4"></script>
 </body>

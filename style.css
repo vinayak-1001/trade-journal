@@ -932,3 +932,10 @@ body::before { background:
 #form .pipbox input { flex: 1; min-width: 0; width: 100%; min-height: 0; padding: 4px 0; border: 0; border-radius: 0; background: none !important; box-shadow: none !important; backdrop-filter: none; color: inherit; font-size: 14px; font-weight: 600; outline: none; }
 .pilled { display: inline-flex; flex-direction: column; align-items: center; gap: 3px; } .pips { font-size: 12px; font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; } .pips.TP { color: var(--tp); } .pips.SL { color: var(--sl); }
 @media (max-width: 760px) { .pipbox { min-height: 40px; } #form .pipbox input { font-size: 16px; } }   /* 16px: the iPhone does not zoom in */
+
+/* Edit Month: small line under the month */
+.fhint { margin-top: 8px; color: var(--muted); font-size: 13px; line-height: 1.5; }
+@media (max-width: 640px) { .page-head .actions { flex-wrap: wrap; } .page-head #addBtn { flex: 1 1 100%; } .page-head .actions .btn { white-space: nowrap; } }   /* phone: New Trade on its own line, Edit and Delete under it */
+.undo { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; padding: 10px 10px 10px 16px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); font-size: 14px; line-height: 1.4; }
+.undo span { flex: 1; min-width: 0; }
+.undo__x { display: grid; place-items: center; width: 40px; height: 40px; border: 0; background: none; color: var(--muted); cursor: pointer; }

@@ -88,6 +88,9 @@ function render() {
 
   $('#pageKicker').textContent = f.mode === 'Journal' ? 'Journal (Live)' : 'Backtest';
   $('#pageTitle').textContent = monthName(f.month);
+  const u = f.undo, merged = u && u.folder.id !== f.id;   // the last change of this month can be undone
+  $('#undoBar').classList.toggle('hidden', !u || (!merged && u.folder.month === f.month));
+  if (u) $('#undoText').textContent = merged ? `${u.folder.month === f.month ? 'Another page of this month' : monthName(u.folder.month)} was merged into this month.` : `This month was changed from ${monthName(u.folder.month)}.`;
 
   const inF = trades.filter(t => t.folder === f.id);
   const tp = inF.filter(t => t.result === 'TP').length, sl = inF.filter(t => t.result === 'SL').length;
@@ -152,21 +155,29 @@ function getFib() {
   return getSeg('fib') || $('#form').fibOther.value.trim();
 }
 
-// ---------- create month page ----------
-function openFolderForm() {
+// ---------- create month page, or change the month of one ----------
+let monthEdit = null;   // the month page being changed; null while creating
+function openFolderForm(fo) {
+  monthEdit = fo?.id ? fo : null;
   const f = $('#folderForm');
   f.reset();
-  f.month.value = new Date().toISOString().slice(0, 7);
+  f.month.value = monthEdit?.month || new Date().toISOString().slice(0, 7);
   setSeg('fmode', mode);
+  $('#folderTitle').textContent = monthEdit ? 'Edit Month' : 'Create Month';
+  f.querySelector('[type=submit]').textContent = monthEdit ? 'Save' : 'Create';
+  $('#folderType').classList.toggle('hidden', !!monthEdit);
+  $('#folderHint').classList.toggle('hidden', !trades.some(t => t.folder === monthEdit?.id));
   $('#folderModal').classList.add('open');
   setTimeout(() => f.month.focus(), 50);
 }
-$('#createBtn').onclick = openFolderForm;
+$('#createBtn').onclick = () => openFolderForm();
+$('#editFolderBtn').onclick = () => openFolderForm(folder());
 document.addEventListener('click', e => { if (e.target.closest('[data-create]')) openFolderForm(); });
 $('#folderForm').addEventListener('submit', async e => {
   e.preventDefault();
   const ym = e.target.month.value, m = getSeg('fmode') || mode;
   if (!ym) return;
+  if (monthEdit) { changeMonth(monthEdit, ym); return; }
   let f = folders.find(x => x.month === ym && x.mode === m);
   if (f) toast(`${monthName(ym)} already exists, opened it`);
   else { f = { id: uid(), month: ym, mode: m, created: Date.now() }; await F.put(f); toast(`${monthName(ym)} created`); }
@@ -178,6 +189,66 @@ $('#pages').addEventListener('click', e => {
   const p = e.target.closest('.page'); if (!p) return;
   setCurrent(p.dataset.id); render();
 });
+// The new month is free: the page gets it. It already has a page: ask twice, then put both together.
+function changeMonth(from, ym) {
+  const into = folders.find(x => x.id !== from.id && x.month === ym && x.mode === from.mode);
+  if (into) askMerge(from, into);
+  else if (ym === from.month) closeAll();
+  else moveMonth(from, ym);
+}
+const mergeBox = $('#mergeAsk');
+function askMerge(from, into) {
+  const count = f => trades.filter(t => t.folder === f.id).length, some = n => `${n} trade${n === 1 ? '' : 's'}`;
+  const a = count(from), b = count(into), name = monthName(into.month), yes = $('#mergeAskYes');
+  const show = (title, text, button, next) => { $('#mergeAskTitle').textContent = title; $('#mergeAskText').textContent = text; yes.textContent = button; yes.onclick = next; $('#mergeAskNo').focus(); };
+  mergeBox.showModal();
+  show(`${name} already exists. Are you sure you want to merge?`, `It has ${some(b)}. The ${some(a)} from ${from.month === into.month ? 'this page' : monthName(from.month)} will be added to it.`, 'Yes, merge', () =>
+    show('Are you really sure?', `${name} will have all ${some(a + b)}, numbered again from 1 by date and time. No trade is deleted, and you can undo it later.`, 'Yes, I am sure', () => moveMonth(from, into.month, into)));
+}
+$('#mergeAskNo').onclick = () => mergeBox.close();
+// Dates of the wrong month move to the new one (05-02 becomes 05-01; the 31st becomes the last day of a shorter month).
+// The trades are saved first and the old page goes last, so if the internet stops halfway nothing is lost and it can be done again.
+async function moveMonth(from, ym, into) {
+  const btns = [$('#mergeAskYes'), $('#mergeAskNo'), $('#folderForm [type=submit]')];
+  btns.forEach(b => { b.disabled = true; });
+  try {
+    const now = await T.all(); if (now.length) trades = now;   // with anything added on another device
+    // how it was before, kept on the month page for Undo; a try that stopped halfway keeps what it noted first
+    const old = into || from, half = into ? old.undo?.folder.id === from.id : old.undo?.folder.month === from.month;
+    const was = Object.fromEntries(trades.filter(t => t.folder === from.id || t.folder === old.id).map(t => [t.id, { folder: t.folder, no: t.no ?? '', date: t.date || '', day: t.day || '' }]));
+    const undo = { folder: noUndo(from), trades: { ...was, ...(half ? old.undo.trades : {}) } };
+    await F.put({ ...old, undo });
+    const last = new Date(+ym.slice(0, 4), +ym.slice(5), 0).getDate(), to = into || from;
+    const moved = trades.filter(t => t.folder === from.id).map(t => {
+      if (from.month === ym || !t.date?.startsWith(from.month)) return { ...t, folder: to.id };
+      const date = `${ym}-${String(Math.min(+t.date.slice(8), last)).padStart(2, '0')}`;
+      return { ...t, folder: to.id, date, day: DAYS[new Date(date + 'T12:00:00').getDay()] };
+    });
+    const all = into ? [...trades.filter(t => t.folder === into.id), ...moved]
+      .sort((a, b) => `${a.date} ${a.time}`.localeCompare(`${b.date} ${b.time}`) || (a.created || 0) - (b.created || 0)).map((t, i) => ({ ...t, no: i + 1 })) : moved;
+    await Promise.all(all.map(t => T.put(t)));
+    await (into ? F.del(from.id) : F.put({ ...from, month: ym, undo }));
+    setCurrent(to.id); mergeBox.close(); closeAll(); await load();
+    toast(into ? `Merged: ${monthName(ym)} now has ${all.length} trades` : `Month changed to ${monthName(ym)}`);
+  } catch (err) { console.error(err); mergeBox.close(); toast('Could not change the month. Check your internet and try again.', 5000); }
+  finally { btns.forEach(b => { b.disabled = false; }); }
+}
+// Undo: the month page and the number, date and day of each trade go back; anything else edited since then stays
+const noUndo = ({ undo, ...f }) => f;
+$('#undoBtn').onclick = async () => {
+  const f = folder(), u = f?.undo, b = $('#undoBtn'); if (!u) return;
+  b.disabled = true;
+  try {
+    const now = await T.all(); if (now.length) trades = now;
+    const merged = u.folder.id !== f.id;
+    if (merged) await F.put(u.folder);
+    await Promise.all(trades.filter(t => u.trades[t.id]).map(t => T.put({ ...t, ...u.trades[t.id] })));
+    await F.put(merged ? noUndo(f) : u.folder);
+    setCurrent(u.folder.id); await load(); toast(`Undone: ${monthName(u.folder.month)} is back`);
+  } catch (err) { console.error(err); toast('Could not undo. Check your internet and try again.', 5000); }
+  finally { b.disabled = false; }
+};
+$('#undoHide').onclick = async () => { const f = folder(); if (!f) return; await F.put(noUndo(f)); await load(); };
 $('#delFolderBtn').onclick = async () => {
   const f = folder(); if (!f) return;
   const n = trades.filter(t => t.folder === f.id).length;
@@ -658,7 +729,7 @@ $('#importFile').addEventListener('change', async e => {
       : JSON.parse(await file.text());
     const tl = Array.isArray(data) ? data : data.trades;
     if (!Array.isArray(tl)) throw new Error('bad file');
-    for (const f of data.folders || []) if (f && f.id) await F.put(f);
+    for (const f of data.folders || []) if (f && f.id) await F.put(noUndo(f));
     for (const [k, t] of tl.entries()) {
       if (!t || !t.id) continue;
       toast(`Restoring ${k + 1}/${tl.length}…`, 60000);
