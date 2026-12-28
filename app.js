@@ -1,7 +1,7 @@
 /* Trade Journal — month-wise pages. Data is saved online in the signed-in user's account (see cloud.js), screenshots included. */
 import { onUser, login, logout, store, getShots, putTrade, delTrade } from './cloud.js';
-import { downloadWord, readBackupWord } from './word.js?v=18';
-import { resultsOf, entryNames, overall, SETUPS } from './stats.js?v=8';
+import { downloadWord, readBackupWord } from './word.js?v=19';
+import { resultsOf, entryNames, overall, SETUPS } from './stats.js?v=9';
 import { ALL_TF, LEVELS, ENGULF, DEFAULT, clean, fieldsOf } from './strategy.js?v=2';
 const BIAS = ['Bullish', 'Bearish'];
 // line icons (lucide, 16px, 1.5 stroke) used in buttons the script writes
@@ -131,28 +131,24 @@ document.addEventListener('click', e => {
   const b = e.target.closest('.seg button');
   if (!b) return;
   const on = b.classList.contains('on'), k = b.parentElement.dataset.k;
+  if (k === 'fib') { b.classList.toggle('on'); return; }   // one or more fib levels
   b.parentElement.querySelectorAll('button').forEach(x => x.classList.remove('on'));
   if (!on || k === 'fmode') b.classList.add('on');   // click again to clear (except type)
-  if (k === 'fib') showFibOther();
   if (k.startsWith('res-')) { resultRows()[+k.slice(4)].dataset.res = getSeg(k); showPips(); }   // each entry row remembers its own result
 });
 
-// Fib Level: two ranges, Deep Discount or Major Liquidity. An older saved value (None, a typed level)
-// is kept in the hidden field and saved again as it is, unless a button is picked.
+// Fib Level: two ranges, Deep Discount and Major Liquidity; one or more, saved as "Deep Discount, Major Liquidity".
+// An older saved value (None, a typed level) is kept in the hidden field and saved again as it is, unless a button is picked.
 const FIB_PRESETS = ['Between 0.5 - 0.618', 'Between 0.71 - 0.79', 'Deep Discount', 'Major Liquidity'];
-function showFibOther() {
-  const on = getSeg('fib') === 'Other', inp = $('#form').fibOther;
-  inp.classList.toggle('hidden', !on);
-  if (on) inp.focus();
-}
+const fibButtons = () => $$('.seg[data-k="fib"] button');
 function setFib(v) {
-  const preset = FIB_PRESETS.includes(v);
-  setSeg('fib', preset ? v : '');
+  const list = v.split(', '), preset = list.every(x => FIB_PRESETS.includes(x));
+  fibButtons().forEach(b => b.classList.toggle('on', preset && list.includes(b.dataset.v)));
   $('#form').fibOther.value = v && !preset ? v : '';
   $('#form').fibOther.classList.add('hidden');
 }
 function getFib() {
-  return getSeg('fib') || $('#form').fibOther.value.trim();
+  return fibButtons().filter(b => b.classList.contains('on')).map(b => b.dataset.v).join(', ') || $('#form').fibOther.value.trim();
 }
 
 // ---------- create month page, or change the month of one ----------
@@ -519,7 +515,7 @@ function missingFields() {
   if (rr.length > 1) need(rr.every(entType), $('#entries .ent__type').ariaLabel, box('entry'));
   rr.forEach((r, i) => need(r.dataset.res, [names[i], 'Result'].filter(Boolean).join(' '), $$('#results .res')[i]));
   if (s.rr.on) { need(f.rrMin.value.trim(), 'Risk Reward Minimum', box('rrMin')); need(f.rrMax.value.trim(), 'Risk Reward Maximum', box('rrMax')); }
-  if (s.fib.on) need(getFib(), getSeg('fib') === 'Other' ? 'Fib Level (type it)' : 'Fib Level', seg('fib'));
+  if (s.fib.on) need(getFib(), 'Fib Level', seg('fib'));
   if (s.bias.on) fieldsOf(null, s).bias.forEach(k => need(getSeg('bias-' + k), 'Bias ' + k, seg('bias-' + k)));
   return miss;
 }
@@ -706,7 +702,7 @@ async function makeBackup(kind) {
       onProgress: (i, n) => { b.textContent = `Backup ${i}/${n}…`; },
     };
     if (kind === 'pdf') {
-      const f = folder(); if (!f) { toast('Open a month page first'); return; }   const made = await (await import('./pdf.js?v=12')).downloadPdf({ ...opts, folders: [f], trades: trades.filter(t => t.folder === f.id), name: monthName(f.month) });   // only the month on screen, file named after it, e.g. "December 2025.pdf"
+      const f = folder(); if (!f) { toast('Open a month page first'); return; }   const made = await (await import('./pdf.js?v=13')).downloadPdf({ ...opts, folders: [f], trades: trades.filter(t => t.folder === f.id), name: monthName(f.month) });   // only the month on screen, file named after it, e.g. "December 2025.pdf"
       toast(`${made[0] || monthName(f.month)} PDF downloaded`);
     } else {
       await downloadWord({ ...opts, backup: true });
@@ -725,7 +721,7 @@ $('#importFile').addEventListener('change', async e => {
     const head = new TextDecoder().decode(await file.slice(0, 5).arrayBuffer());
     // a backup Word file (.docx is a zip: starts with "PK"), a backup PDF (starts with "%PDF"), or an older .json backup
     const data = head.startsWith('PK') ? await readBackupWord(file)
-      : head.startsWith('%PDF') ? await (await import('./pdf.js?v=12')).readBackupPdf(file)
+      : head.startsWith('%PDF') ? await (await import('./pdf.js?v=13')).readBackupPdf(file)
       : JSON.parse(await file.text());
     const tl = Array.isArray(data) ? data : data.trades;
     if (!Array.isArray(tl)) throw new Error('bad file');

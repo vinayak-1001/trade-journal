@@ -98,7 +98,7 @@ export function summarize(trades, strategy = clean()) {
   for (const t of trades) {
     add(all, t);
     if (session[t.session]) add(session[t.session], t);
-    if (fib[t.fib]) add(fib[t.fib], t);
+    for (const k of new Set(String(t.fib || '').split(', '))) if (fib[k]) add(fib[k], t);   // a trade with two levels counts in both
     if (t.day) add(day[t.day] ||= box(), t);   // a weekend day only shows if a trade has one
     const su = reasons(t);
     su.forEach(([tf, name]) => { if (setup[name][tf]) add(setup[name][tf], t); });

@@ -7,7 +7,7 @@
    (Word keeps these parts when the file is opened and saved). Screenshots are stored only once, as the
    document's own pictures; the data says which picture belongs to which trade (by picture order), so
    readBackupWord() can bring every trade and its exact screenshots back. */
-import { summarize, winRate, bestOf, SESSIONS, FIBS, resultsOf, entryLabel } from './stats.js?v=8';
+import { summarize, winRate, bestOf, SESSIONS, FIBS, resultsOf, entryLabel } from './stats.js?v=9';
 import { fieldsOf } from './strategy.js?v=2';
 const DOCX = 'https://cdn.jsdelivr.net/npm/docx@9.5.1/+esm';
 const JSZIP = 'https://cdn.jsdelivr.net/npm/jszip@3.10.1/+esm';

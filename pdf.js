@@ -2,7 +2,7 @@
    ("Live Journal"). Each has the same pages as the Word backup for its part (summary first, then every month and
    trade with its screenshots), plus that part's backup data attached inside as "trade-journal-backup.json", so
    readBackupPdf() can bring its trades and screenshots back. pdf-lib is loaded only when it is needed. */
-import { summarize, winRate, bestOf, SESSIONS, FIBS, resultsOf, entryLabel } from './stats.js?v=8';
+import { summarize, winRate, bestOf, SESSIONS, FIBS, resultsOf, entryLabel } from './stats.js?v=9';
 import { fieldsOf } from './strategy.js?v=2';
 const PDFLIB = 'https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/+esm';
 const ATTACH = 'trade-journal-backup.json';
