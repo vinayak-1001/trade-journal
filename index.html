@@ -10,7 +10,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@600;700&amp;family=Space+Grotesk:wght@700&amp;family=Work+Sans:wght@400..700&amp;display=swap">
-<link rel="stylesheet" href="style.css?v=58">
+<link rel="stylesheet" href="style.css?v=59">
 <link rel="stylesheet" href="home.css?v=5">
 </head>
 <body class="booting">
@@ -163,10 +163,10 @@
           </div>
         </div></div>
       <div class="f"><label>Time</label>
-        <div class="timepick">
+        <div class="timepick" id="timepick">
           <input name="time" type="text" inputmode="numeric" autocomplete="off" maxlength="8" placeholder="14:30">
-          <input id="timeNative" type="time" step="300" tabindex="-1" aria-hidden="true">
-          <button type="button" class="timepick__btn" id="timeBtn" aria-label="Choose time from the clock"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></button>
+          <button type="button" class="timepick__btn" id="timeBtn" aria-label="Choose time from the list"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></button>
+          <div class="timepick__list" id="timeList"></div>
         </div>
       </div>
 
@@ -191,12 +191,13 @@
       <div class="f c4"><label id="resTitle">Result</label><div id="results"></div></div>
       <div class="f c2"><label>Risk Reward — Minimum</label><input name="rrMin" placeholder="1:2"></div>
       <div class="f c2"><label>Risk Reward — Maximum</label><input name="rrMax" placeholder="1:5"></div>
-      <div class="f c4"><label>Fib Level (pick one or more)</label>
+      <div class="f c4"><label>Fib Level (pick up to two)</label>
         <div class="seg" data-k="fib">
-          <button type="button" data-v="Between 0.5 - 0.618">Between 0.5 – 0.618</button>
-          <button type="button" data-v="Between 0.71 - 0.79">Between 0.71 – 0.79</button>
+          <button type="button" data-v="Between 0.5 - 0.618"><span class="fib__word">Between </span>0.5 – 0.618</button>
+          <button type="button" data-v="Between 0.71 - 0.79"><span class="fib__word">Between </span>0.71 – 0.79</button>
           <button type="button" data-v="Deep Discount">Deep Discount</button>
           <button type="button" data-v="Major Liquidity">Major Liquidity</button>
+          <button type="button" data-v="None">None</button>
         </div>
         <input name="fibOther" class="hidden" placeholder="Type your fib level, e.g. 0.886">
       </div>
@@ -252,7 +253,7 @@
 <div class="lightbox" id="lightbox"><img alt=""></div>
 <div class="toast" id="toast"></div>
 
-<script type="module" src="app.js?v=47"></script>
+<script type="module" src="app.js?v=48"></script>
 <script type="module" src="home.js?v=3"></script>
 <script type="module" src="waves.js?v=4"></script>
 </body>

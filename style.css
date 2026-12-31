@@ -763,10 +763,15 @@ dd .pills { justify-content: flex-start; }
 #entries .lvl:only-child { grid-template-columns: 1fr 1fr; }
 .lvl:only-child .lvl__no, .lvl:only-child .lvl__del { display: none; }
 
-/* Time: type in the box; the clock opens the browser's own scrolling time list (from the hidden time input under it) */
+/* Time: type in the box; the clock opens a 24-hour list, hours on the left and minutes on the right */
 .timepick { position: relative; }
 .timepick input[name=time] { padding-right: 42px; }
-#timeNative { position: absolute; inset: 0; opacity: 0; pointer-events: none; }
+.timepick__list { position: absolute; z-index: 5; top: calc(100% + 6px); right: 0; width: 148px; display: none; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; background: linear-gradient(var(--sheet), var(--sheet)), var(--bg); border: 1px solid var(--line-2); border-radius: 10px; box-shadow: 0 14px 34px rgba(0,0,0,.45); }
+.timepick.open .timepick__list { display: grid; }
+.timepick__list > div { position: relative; max-height: 216px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--line-2) transparent; }
+.timepick__list button { display: block; width: 100%; min-height: 36px; border: 0; border-radius: 8px; background: transparent; font-size: 14px; font-variant-numeric: tabular-nums; }
+.timepick__list button:hover { background: var(--accent-soft); }
+.timepick__list button.on { background: var(--fill); color: var(--on-fill); font-weight: 700; }
 .timepick__btn { position: absolute; top: 0; right: 0; height: 100%; width: 40px; display: grid; place-items: center; border: 0; background: transparent; color: var(--muted); border-radius: 0 10px 10px 0; }
 .timepick__btn:hover { color: var(--accent-2); background: rgba(255,255,255,.06); }
 
@@ -939,3 +944,10 @@ body::before { background:
 .undo { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; padding: 10px 10px 10px 16px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); font-size: 14px; line-height: 1.4; }
 .undo span { flex: 1; min-width: 0; }
 .undo__x { display: grid; place-items: center; width: 40px; height: 40px; border: 0; background: none; color: var(--muted); cursor: pointer; }
+
+/* Fib Level: five options in one line; on a phone two in a row, None under them */
+.seg[data-k="fib"] { display: grid; grid-template-columns: 1.3fr 1.3fr 1.1fr 1.15fr .8fr; }
+.seg[data-k="fib"] button { min-width: 0; }
+.fib__word { white-space: pre; }
+@media (max-width: 900px) { .fib__word { display: none; } }
+@media (max-width: 600px) { .seg[data-k="fib"] { grid-template-columns: 1fr 1fr; } .seg[data-k="fib"] button { padding: 8px 4px; } .seg[data-k="fib"] button:last-child { grid-column: 1 / -1; } }

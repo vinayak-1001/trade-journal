@@ -39,7 +39,7 @@ let strategy = clean(), strategyReady = Promise.resolve();   // what New Trade a
 const toast = (msg, ms = 2200) => { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('show'), ms); };
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const fmtDate = d => d ? d.split('-').reverse().join('-') : '';
-const fmtTime = t => { if (!t) return ''; let [h, m] = t.split(':').map(Number); const ap = h >= 12 ? 'PM' : 'AM'; h = h % 12 || 12; return `${h}.${String(m).padStart(2, '0')} ${ap}`; };
+const fmtTime = t => t || '';   // saved as 24-hour HH:MM and shown the same way
 const monthName = ym => { const [y, m] = ym.split('-'); return `${MONTHS[+m - 1]} ${y}`; };
 const rrNum = s => { const m = String(s || '').match(/([\d.]+)\s*$/); return m ? parseFloat(m[1]) : NaN; };
 // "TP", or one per entry: "M30 TP" "M15 SL"
@@ -131,16 +131,22 @@ document.addEventListener('click', e => {
   const b = e.target.closest('.seg button');
   if (!b) return;
   const on = b.classList.contains('on'), k = b.parentElement.dataset.k;
-  if (k === 'fib') { b.classList.toggle('on'); return; }   // one or more fib levels
+  if (k === 'fib') { pickFib(b, on); return; }
   b.parentElement.querySelectorAll('button').forEach(x => x.classList.remove('on'));
   if (!on || k === 'fmode') b.classList.add('on');   // click again to clear (except type)
   if (k.startsWith('res-')) { resultRows()[+k.slice(4)].dataset.res = getSeg(k); showPips(); }   // each entry row remembers its own result
 });
 
-// Fib Level: two ranges, Deep Discount and Major Liquidity; one or more, saved as "Deep Discount, Major Liquidity".
-// An older saved value (None, a typed level) is kept in the hidden field and saved again as it is, unless a button is picked.
-const FIB_PRESETS = ['Between 0.5 - 0.618', 'Between 0.71 - 0.79', 'Deep Discount', 'Major Liquidity'];
+// Fib Level: one or two of the four levels, saved as "Deep Discount, Major Liquidity", or None on its own.
+// An older saved value (a typed level) is kept in the hidden field and saved again as it is, unless a button is picked.
+const FIB_PRESETS = ['Between 0.5 - 0.618', 'Between 0.71 - 0.79', 'Deep Discount', 'Major Liquidity', 'None'];
 const fibButtons = () => $$('.seg[data-k="fib"] button');
+function pickFib(b, on) {
+  const none = b.dataset.v === 'None';
+  if (!on) fibButtons().forEach(x => { if (none || x.dataset.v === 'None') x.classList.remove('on'); });
+  if (!on && fibButtons().filter(x => x.classList.contains('on')).length >= 2) { toast('Pick up to two fib levels'); return; }
+  b.classList.toggle('on', !on);
+}
 function setFib(v) {
   const list = v.split(', '), preset = list.every(x => FIB_PRESETS.includes(x));
   fibButtons().forEach(b => b.classList.toggle('on', preset && list.includes(b.dataset.v)));
@@ -296,7 +302,7 @@ async function openForm(t) {
   show.bias.forEach(k => setSeg('bias-' + k, t ? biasOf(t, k) : ''));
   $$('#form .missing').forEach(el => el.classList.remove('missing'));
   if (t?.day) f.day.value = t.day; else updateDay();   // a new trade gets the day of its date; it can still be changed by hand
-  $('#daypick').classList.toggle('open', false);
+  $('#daypick').classList.toggle('open', false); openTime(false);
   shots = loaded;
   renderShots();
   $('#formModal').classList.add('open');
@@ -438,7 +444,7 @@ $('#entries').addEventListener('click', e => { const d = e.target.closest('.lvl_
 function updateDay() { const v = $('#form').date.value; $('#form').day.value = v ? DAYS[new Date(v + 'T12:00:00').getDay()] : ''; }
 $('#form').date.addEventListener('input', updateDay);
 $('#form').date.addEventListener('change', updateDay);   // some browsers only send change from the date picker
-// Time: type it in the box (1430, 14:30, 2:30 pm), or press the clock to scroll to it. Kept as 24-hour HH:MM on 5-minute steps (10:23 -> 10:25).
+// Time: type it in the box (1430, 14:30, 2:30 pm), or press the clock to choose it from a 24-hour list. Kept as 24-hour HH:MM on 5-minute steps (10:23 -> 10:25).
 function cleanTime(s) {
   const m = s.trim().toLowerCase().match(/^(\d{1,2})[:. ]?(\d{2})?\s*(am|pm)?$/);
   if (!m) return '';
@@ -470,12 +476,28 @@ $('#form').time.addEventListener('change', e => {
   e.target.value = cleanTime(v);
   if (!e.target.value) toast('Type the time like 14:30');
 });
+// the clock's list: hours 00-23 and minutes in steps of 5 (the browser's own list can show AM / PM, so it is not used)
+const timeCol = (k, n, step, label) => `<div role="group" aria-label="${label}">${Array.from({ length: n }, (_, i) => String(i * step).padStart(2, '0')).map(v => `<button type="button" data-${k}="${v}">${v}</button>`).join('')}</div>`;
+$('#timeList').innerHTML = timeCol('hour', 24, 1, 'Hour') + timeCol('min', 12, 5, 'Minutes');
+const openTime = on => $('#timepick').classList.toggle('open', on);
+function markTime() {
+  const [h, m] = cleanTime($('#form').time.value).split(':');
+  $$('#timeList button').forEach(b => b.classList.toggle('on', (b.dataset.hour ?? b.dataset.min) === (b.dataset.hour ? h : m)));
+}
 $('#timeBtn').addEventListener('click', () => {
-  const n = $('#timeNative');
-  n.value = cleanTime($('#form').time.value);
-  try { n.showPicker(); } catch { n.focus(); n.click(); }
+  if (!openTime()) return;
+  markTime();
+  $$('#timeList > div').forEach(c => { c.scrollTop = (c.querySelector('.on')?.offsetTop ?? 0) - 72; });
 });
-$('#timeNative').addEventListener('input', e => { if (e.target.value) $('#form').time.value = cleanTime(e.target.value); });
+$('#timeList').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  const [h, m] = (cleanTime($('#form').time.value) || '00:00').split(':');
+  $('#form').time.value = `${b.dataset.hour ?? h}:${b.dataset.min ?? m}`;
+  markTime();
+  if (b.dataset.min) { openTime(false); $('#timeBtn').focus(); }   // the minutes come last
+});
+document.addEventListener('click', e => { if (!e.target.closest('#timepick')) openTime(false); });
+$('#timepick').addEventListener('keydown', e => { if (e.key === 'Escape') { openTime(false); $('#timeBtn').focus(); } });
 
 // Day: type a letter and the day fills in — M Monday, Tu Tuesday, W Wednesday, T (or Th) Thursday, F Friday.
 // Picking a date fills it too. The Monday–Friday list opens only from the arrow button.
