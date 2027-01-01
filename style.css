@@ -951,3 +951,47 @@ body::before { background:
 .fib__word { white-space: pre; }
 @media (max-width: 900px) { .fib__word { display: none; } }
 @media (max-width: 600px) { .seg[data-k="fib"] { grid-template-columns: 1fr 1fr; } .seg[data-k="fib"] button { padding: 8px 4px; } .seg[data-k="fib"] button:last-child { grid-column: 1 / -1; } }
+
+/* ---------- Position size calculator: a button in the bottom right corner opens it ---------- */
+.calcbtn { position: fixed; z-index: 12; right: max(20px, env(safe-area-inset-right)); bottom: max(20px, env(safe-area-inset-bottom)); min-height: 48px; padding: 8px 20px 8px 16px; font-weight: 600; background-color: var(--panel-2); }
+.calcbtn .i { width: 20px; height: 20px; color: var(--accent); }
+.calcbtn:focus-visible { outline: 2px solid var(--hi); outline-offset: 2px; }
+.calc__form { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.calc__form .f { min-width: 0; }
+.calc__form .f input { min-height: 44px; font-size: 16px; font-variant-numeric: tabular-nums; }
+.pairpick { position: relative; }
+.pairpick__btn { display: flex; align-items: center; justify-content: space-between; gap: 4px; width: 100%; min-height: 44px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; background: rgba(255,255,255,.05); box-shadow: inset 0 1px 0 var(--glass-edge); font-size: 16px; text-align: left; }
+.pairpick__btn:hover { border-color: var(--line-2); } .pairpick__btn:focus-visible { outline: 2px solid var(--hi); outline-offset: 2px; }
+.pairpick__btn .i { flex: none; color: var(--muted); }
+#calcPairNow, .pairpick__list span { display: flex; align-items: center; gap: 8px; }
+.pairpick__list .pairlogo, .pairlogo { display: inline-flex; gap: 0; flex: none; }
+.pairlogo svg { position: relative; width: 22px; height: 22px; border-radius: 50%; overflow: hidden; box-shadow: 0 0 0 1.500px var(--bg); } .pairlogo > svg:first-child { z-index: 1; } .pairlogo > svg + svg { margin-left: -7px; }
+.pairlogo svg svg { position: static; width: auto; height: auto; border-radius: 0; box-shadow: none; }
+.pairpick__list { position: absolute; z-index: 5; top: calc(100% + 6px); right: 0; width: max(100%, 176px); display: none; padding: 4px; background: linear-gradient(var(--sheet), var(--sheet)), var(--bg); border: 1px solid var(--line-2); border-radius: 10px; box-shadow: 0 14px 34px rgba(0,0,0,.45); }
+.pairpick.open .pairpick__list { display: grid; }
+.f .pairpick__list label { position: relative; display: block; color: var(--text); cursor: pointer; }
+.pairpick__list label > span { min-height: 44px; padding: 8px 10px; border-radius: 8px; font-size: 15px; }
+.pairpick__list label:hover > span { background: var(--accent-soft); }
+.calc__form .pairpick__list input { position: absolute; width: 1px; height: 1px; min-height: 0; padding: 0; opacity: 0; }
+.pairpick__list input:checked + span { background: var(--fill); color: var(--on-fill); font-weight: 600; }
+.pairpick__list input:focus-visible + span { outline: 2px solid var(--hi); outline-offset: 1px; }
+.calc__form [aria-invalid=true] { border-color: var(--sl); }
+.calc__wide, .calc__over { grid-column: 1 / -1; }
+.calc__over { margin-top: -8px; color: var(--sl); font-size: 14px; }
+.calc__out { min-height: 156px; margin-top: 20px; padding: 16px 20px; display: flex; flex-direction: column; justify-content: center; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); }
+.calc__stops { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 8px; }
+.calc__stops button { min-width: 0; min-height: 56px; padding: 8px 4px; display: grid; gap: 2px; align-content: center; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); font-variant-numeric: tabular-nums; transition: background-color .2s ease, border-color .2s ease; }
+.calc__stops button:hover { border-color: var(--line-2); background: var(--panel-2); }
+.calc__stops button:focus-visible { outline: 2px solid var(--hi); outline-offset: 2px; }
+.calc__stops span { font-size: 12px; color: var(--muted); } .calc__stops b { font-size: 15px; font-weight: 600; white-space: nowrap; }
+.calc__stops .on { background: var(--fill); border-color: var(--fill); } .calc__stops .on span, .calc__stops .on b { color: var(--on-fill); }
+.calc__own { display: grid !important; grid-template-columns: 1fr 120px; align-items: center; }
+.calc__wait { color: var(--muted); font-size: 15px; line-height: 1.5; text-align: center; text-wrap: balance; }
+.calc__k { color: var(--muted); font-size: 13px; }
+.calc__v { font-family: var(--helv); font-weight: 600; font-size: 44px; line-height: 1.15; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
+.calc__v small { margin-left: 8px; font: 500 16px/1 var(--body); letter-spacing: 0; color: var(--muted); }
+.calc__out dl { display: grid; grid-template-columns: 1.25fr 1fr .8fr; gap: 12px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); }
+.calc__out dt { color: var(--muted); font-size: 12px; } .calc__out dd { margin-top: 4px; font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; } .calc__out dd.sl { color: var(--sl); }
+.calc__note { margin-top: 16px; color: var(--muted); font-size: 13px; line-height: 1.5; }
+@media (max-width: 600px) { .calcbtn { right: 16px; bottom: max(16px, env(safe-area-inset-bottom)); width: 52px; height: 52px; padding: 0; justify-content: center; border-radius: 50%; } .calcbtn span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .calc { padding: 22px 18px; } .calc__out { padding: 16px; } }
